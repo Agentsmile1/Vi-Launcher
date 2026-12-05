@@ -22,7 +22,7 @@ public sealed class ConfigService
             if (File.Exists(Paths.ConfigFile))
             {
                 var cfg = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(Paths.ConfigFile), JsonOptions);
-                if (cfg != null) return cfg;
+                if (cfg != null) return Normalize(cfg);
             }
         }
         catch (Exception ex)
@@ -31,6 +31,19 @@ public sealed class ConfigService
         }
 
         return new AppConfig();
+    }
+
+    /// <summary>
+    /// A hand-edited config can carry "consoleMode": null or similar. The app reads those maps directly,
+    /// so an explicit null used to crash the detail panel with a NullReferenceException.
+    /// </summary>
+    private static AppConfig Normalize(AppConfig config)
+    {
+        config.SeenPorts ??= new List<string>();
+        config.ConsoleMode ??= new Dictionary<string, string>();
+        config.RunnerGpu ??= new Dictionary<string, string>();
+        config.InstalledVersions ??= new Dictionary<string, string>();
+        return config;
     }
 
     public void Save(AppConfig config)

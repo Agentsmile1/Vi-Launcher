@@ -68,7 +68,7 @@ public partial class MainWindow : Window
         _seenPorts = new HashSet<string>(_config.SeenPorts ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
         _watchTimer.Tick += WatchTick;
 
-        AppendLog("Vi Wallncher 1.1.0");
+        AppendLog("Vi Wallncher 1.1.1");
         LoadRunners();
 
         ShowPage("home");
@@ -501,6 +501,9 @@ public partial class MainWindow : Window
         var runner = _selected;
         HomeRunnerName.Text = runner?.Name ?? "No runner";
         HomeRunnerNote.Text = runner?.Notes ?? "Add a runner in Data\\runners.json.";
+        HomeHint.Text = runner != null && RunnerService.HasPackageLaunch(runner)
+            ? "Series X / Series S start the game through the runner's own launcher; Stop ends the runner and the game."
+            : "Play installs the selected runner first when it is missing, then starts it with your game.";
 
         var installed = _runners.Count(r => _runnerService.IsInstalled(r));
         HomeInstalledValue.Text = $"{installed}/{_runners.Count}";
@@ -612,12 +615,19 @@ public partial class MainWindow : Window
         }
 
         var selectedBackground = new SolidColorBrush(Color.FromRgb(0x2A, 0x12, 0x38));
-        foreach (var (button, key) in new[] { (NavHome, "home"), (NavRunners, "runners"), (NavPorts, "ports"), (NavSettings, "settings") })
+        foreach (var (button, key, bar) in new[]
+                 {
+                     (NavHome, "home", NavHomeBar),
+                     (NavRunners, "runners", NavRunnersBar),
+                     (NavPorts, "ports", NavPortsBar),
+                     (NavSettings, "settings", NavSettingsBar),
+                 })
         {
             var on = key == page;
             button.Background = on ? selectedBackground : Brushes.Transparent;
             button.Foreground = on ? Brushes.White : MutedBrush2;
             button.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
+            bar.Opacity = on ? 1 : 0;
         }
 
         FrameworkElement shown = page switch
@@ -892,10 +902,15 @@ public partial class MainWindow : Window
             }));
 
             process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
 
+            // Stop has to work even when the launcher exits immediately, so track the process first.
             _gameProcess = process;
+
+            // A package launcher runs through the shell (UseShellExecute), where output cannot be
+            // redirected. Calling BeginOutputReadLine there throws, and the exception made Play report
+            // "Could not start the runner" after the game had already started, with no Stop button.
+            if (psi.RedirectStandardOutput) process.BeginOutputReadLine();
+            if (psi.RedirectStandardError) process.BeginErrorReadLine();
             AppendLog($"[ok] {runner.Name} started.");
         }
         catch (Exception ex)
@@ -1008,7 +1023,13 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() != true) return;
 
         _config.GameExe = dialog.FileName;
-        if (string.IsNullOrWhiteSpace(_config.GameFolder))
+
+        // Keep the game folder in step with the exe. A package runner (CNF) writes game-dir.txt from
+        // GameFolder, so picking another game used to leave the launcher pointing at the old one.
+        var folder = (_config.GameFolder ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var insideChosenFolder = folder.Length > 0 &&
+            dialog.FileName.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        if (!insideChosenFolder)
             _config.GameFolder = Path.GetDirectoryName(dialog.FileName) ?? "";
 
         _configService.Save(_config);
@@ -1219,7 +1240,10 @@ public partial class MainWindow : Window
 
     private void UpdateNavBadge()
     {
-        NavPorts.Content = _newBadgeCount > 0 ? $"PortsWatching  ·  {_newBadgeCount} new" : "PortsWatching";
+        // The nav item's content is the icon/label grid: replacing Content with a string here threw the
+        // icon and the active marker away, so only the badge itself is toggled.
+        NavPortsBadge.Visibility = _newBadgeCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NavPortsBadgeText.Text = _newBadgeCount > 99 ? "99+" : _newBadgeCount.ToString();
     }
 
     private void WatchToggle_Click(object sender, RoutedEventArgs e)
@@ -1256,7 +1280,12 @@ public partial class MainWindow : Window
             PortsList.Children.Add(row);
         }
 
-        var pick = snapshot.Builds.FirstOrDefault(b =>
+        // Keep the row the user is looking at when the feed refreshes in the background.
+        var previous = _selectedPort?.Name;
+        var pick = (previous != null
+                       ? snapshot.Builds.FirstOrDefault(b => string.Equals(b.Name, previous, StringComparison.OrdinalIgnoreCase))
+                       : null)
+                   ?? snapshot.Builds.FirstOrDefault(b =>
                        !string.IsNullOrWhiteSpace(_config.PickedPort) &&
                        string.Equals(b.Name, _config.PickedPort, StringComparison.OrdinalIgnoreCase))
                    ?? snapshot.Builds.FirstOrDefault();

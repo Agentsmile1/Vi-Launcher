@@ -35,7 +35,7 @@ public sealed class PortsService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViWallncher/1.1 (tracker board)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViWallncher/1.1.1 (tracker board)");
         return client;
     }
 
@@ -118,10 +118,15 @@ public sealed class PortsService
             ? value.GetString() ?? ""
             : "";
 
-    private static int Int(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number
-            ? value.GetInt32()
-            : 0;
+    private static int Int(JsonElement element, string name)
+    {
+        if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number)
+            return 0;
+
+        // One fractional or oversized number in the feed must not throw and blank the whole board.
+        if (value.TryGetInt32(out var exact)) return exact;
+        return value.TryGetDouble(out var approximate) ? (int)Math.Round(approximate) : 0;
+    }
 
     private static double Num(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number

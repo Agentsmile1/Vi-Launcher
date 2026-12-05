@@ -66,6 +66,12 @@ public static class ProcessRunner
             ct.ThrowIfCancellationRequested();
             return code;
         }
+        catch (OperationCanceledException)
+        {
+            // Cancellation is a user choice, not a command failure: report it as cancelled instead of
+            // turning it into "git clone failed" (or any other command's error message).
+            throw;
+        }
         catch (Win32Exception)
         {
             log($"[!!] {fileName} is not installed or not on PATH.");

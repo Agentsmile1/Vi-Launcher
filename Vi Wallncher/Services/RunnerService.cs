@@ -140,8 +140,18 @@ public sealed class RunnerService
         var packageRoot = Directory.GetParent(exeDir)?.FullName ?? exeDir;
         WriteGameDirFile(script, packageRoot, config);
 
-        var arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"";
         var mode = console ?? (config.ConsoleMode.TryGetValue(p.Id, out var saved) ? saved : "");
+
+        // The package README starts series-x.cmd / series-s.cmd, so run those exact files. stdin comes
+        // from NUL so the trailing "pause" in the wrapper returns by itself when the game closes.
+        var cmdScript = Path.Combine(packageRoot, mode == "s" ? "series-s.cmd" : "series-x.cmd");
+        if (File.Exists(cmdScript))
+        {
+            return new PackageLaunch("cmd.exe", $"/c call \"{cmdScript}\" <nul", packageRoot,
+                $"Started with {Path.GetFileName(cmdScript)}.");
+        }
+
+        var arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"";
         if (mode == "s") arguments += " -SeriesS";
 
         return new PackageLaunch("powershell.exe", arguments, packageRoot,

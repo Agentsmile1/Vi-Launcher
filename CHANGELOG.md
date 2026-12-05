@@ -3,7 +3,48 @@
 All notable changes to Vi Wallncher, newest first. Versions match the installer file name
 (`ViWallncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
-## 1.1.0 — in testing, not released yet
+## 1.1.1 — in testing, not released yet
+
+### Changed
+
+- **Vice City restyle.** Condensed 80s display type for page headings, section labels and the menu, a neon
+gradient wordmark in the title bar, icon navigation with a sunset marker on the active page, a gradient-outlined
+"current runner" card with a sunset stripe, and softly graded card panels so the pink/cyan palette reads
+without the flat purple slabs.
+- **Clearer UI.** Home now says what Play does (and switches its hint to Series X / Series S for package
+  runners), the launch buttons are labelled "Play · Series X" / "Play · Series S", key buttons carry
+  tooltips explaining install, update check, delete, stop and the console/GPU choices, the runner detail
+  names the console and graphics sections by what they change, PortsWatching has column headers (rank, build,
+  score, milestone, testers, FPS), and the console header says it shows commands and game output.
+- **Series X / Series S run the package's cmd files.** The two launch buttons now start `series-x.cmd` and
+  `series-s.cmd` themselves instead of calling `bin\launch.ps1` directly. Standard input is redirected from
+  NUL, so the wrapper's final `pause` returns on its own when the game closes, and Stop still ends the whole
+  tree (cmd, PowerShell, runner, game). A package without those scripts keeps the `launch.ps1` fallback.
+
+### Fixed
+
+- **Play through a package runner no longer reports a false failure.** The CNF/larp launcher runs through
+  the shell, where output cannot be redirected; the launcher called the output readers anyway, so it logged
+  "Could not start the runner" after the game had started and never offered Stop. The process is now tracked
+  before its readers, and only redirected streams are read.
+- **Cancel really cancels.** A cancelled install/update used to surface as "git clone failed" (or another
+  command's error), because cancellation was swallowed and treated as a non-zero exit. It now logs
+  "Cancelled." and stops the command tree.
+- **The PortsWatching badge sits next to the menu label** instead of replacing the item's icon and label, and
+  the active-page marker keeps working.
+- **Picking another game executable updates the game folder** when the exe lives outside the current folder,
+  so a package runner is pointed at the game you actually selected.
+- **A hand-edited config with `null` maps no longer crashes the runner detail panel.** Fractional numbers in
+  the Portwatch feed no longer blank the board, and a background refresh keeps the build row you were
+  reading selected.
+
+### Install
+
+Same as 1.1.0, using `ViWallncher-1.1.1-x64.msi`: double-click it or run `msiexec /i` and let it replace the
+older install. It is still self-contained and unsigned (SmartScreen may warn), and app data stays in
+`%LOCALAPPDATA%\ViWallncher\`.
+
+## 1.1.0 — 2026-12-05
 
 The first 1.x build. It keeps the 0.4.0 installer identity (`UpgradeCode` unchanged), so it upgrades an
 existing 0.4.0 or older install in place.
