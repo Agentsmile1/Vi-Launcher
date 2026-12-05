@@ -13,10 +13,10 @@
                 <Storyboard>
                     <DoubleAnimation Storyboard.TargetName="PlayGlow" Storyboard.TargetProperty="Opacity"
                                      From="0.22" To="0.6" Duration="0:0:1.6" AutoReverse="True"
-                                     RepeatBehavior="Forever"/>
+                                     RepeatBehavior="Forever" Timeline.DesiredFrameRate="30"/>
                     <DoubleAnimation Storyboard.TargetName="ConsoleDot" Storyboard.TargetProperty="Opacity"
                                      From="1" To="0.3" Duration="0:0:1.3" AutoReverse="True"
-                                     RepeatBehavior="Forever"/>
+                                     RepeatBehavior="Forever" Timeline.DesiredFrameRate="30"/>
                 </Storyboard>
             </BeginStoryboard>
         </EventTrigger>
@@ -101,7 +101,7 @@
                                         Padding="8,5" Margin="0,9,0,0" Click="HomeChooseGame_Click"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="v0.3.3" FontSize="10" Foreground="{StaticResource MutedBrush}"
+                        <TextBlock Text="v0.4.0" FontSize="10" Foreground="{StaticResource MutedBrush}"
                                    Margin="4,10,0,0"/>
                     </StackPanel>
                 </Grid>
@@ -638,7 +638,7 @@
                                 <StackPanel>
                                     <TextBlock Text="HOW IT WORKS" Style="{StaticResource SectionLabel}" Margin="0,0,0,10"/>
                                     <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="12"
-                                               Text="Install / update checks Git, the C++ build tools and Rust with winget, clones the runner's repository under the launcher data folder, then runs its build commands. Launch starts the built runner with your game exe (or folder) and streams its output to the console above."/>
+                                               Text="Install / update first downloads the newest GitHub release when the repository publishes a Windows .zip or .exe. Otherwise it checks Git, the C++ build tools and Rust with winget, clones the whole repository under the launcher data folder, then runs its build commands. Launch starts the runner with your game exe (or folder) and streams its output to the console above. Play installs the selected runner first when it is missing."/>
                                     <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="12"
                                                Margin="0,8,0,0"
                                                Text="Vi Wallncher does not include, download or distribute games. Use it only with games you own."/>

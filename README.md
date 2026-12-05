@@ -49,7 +49,7 @@ The output in `publish\` needs `Data\runners.json` beside `ViWallncher.exe` (cop
 ```powershell
 cd "Vi Wallncher"
 dotnet tool install --tool-path .tools wix --version 5.*     # once
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-0.3.3-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-0.4.0-x64.msi
 ```
 
 The MSI installs to `C:\Program Files\Vi Wallncher`, creates all-users Start Menu and desktop shortcuts
@@ -60,8 +60,8 @@ SmartScreen may warn on other PCs.
 
 ## Features at a glance
 
-- **Home** — selected runner, build status, Play, and your picked port.
-- **Runners** — install/update (winget → clone/pull → build), check for upstream changes, launch, stop,
+- **Home** — selected runner, build status, Play (installs the runner first if needed), and your picked port.
+- **Runners** — install/update (GitHub release → winget → full clone/pull → build), check for upstream changes, launch, stop,
   plus one entry per Portwatch build with automatic `cargo`/`cmake` build detection.
 - **PortsWatching** — the full Portwatch VI community feed (score, milestone, testers, frame rate),
   refreshed every 5 minutes with new-build badges. Read-only: it never downloads or launches a build.

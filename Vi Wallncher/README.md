@@ -1,7 +1,8 @@
 # Vi Wallncher
 
 A small Windows launcher (C# / WPF, .NET 8) for Xbox Series X|S GDK compatibility-layer runners:
-it checks dependencies, clones a runner's source, builds it, and launches it with your game.
+it installs a runner from its newest GitHub release when the repository publishes a Windows build,
+otherwise it checks dependencies, clones the whole source and builds it — then launches it with your game.
 
 ## Run it
 
@@ -22,7 +23,7 @@ The published folder needs `Data\runners.json` next to `ViWallncher.exe` (it is 
 
 ## Install for all users (Windows Search)
 
-`dist\ViWallncher-0.3.3-x64.msi` installs the app to `C:\Program Files\Vi Wallncher` and creates a
+`dist\ViWallncher-0.4.0-x64.msi` installs the app to `C:\Program Files\Vi Wallncher` and creates a
 shortcut in the all-users Start Menu, which is what makes it show up in Windows Search for every account
 on the PC, plus a desktop shortcut and an entry in Settings → Apps (uninstall from there).
 
@@ -33,18 +34,18 @@ Rebuild the setup after a new `dotnet publish`:
 dotnet tool install --tool-path .tools wix --version 5.*
 
 # build the MSI (run from the project folder)
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-0.3.3-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-0.4.0-x64.msi
 ```
 
-Install silently with `msiexec /i dist\ViWallncher-0.3.3-x64.msi` (elevates), or just double-click it.
+Install silently with `msiexec /i dist\ViWallncher-0.4.0-x64.msi` (elevates), or just double-click it.
 Bump `Version` in `installer\Package.wxs` and the csproj for a new release; the `UpgradeCode` stays the
 same so a newer MSI replaces the old install. The MSI is unsigned, so SmartScreen may warn on other PCs.
 
 ## What it does
 
-- **Home** — the selected runner, its build status, the big Play button, and the port you picked
+- **Home** — the selected runner, its build status, the big Play button (it installs the runner first when it is missing), and the port you picked
   (with a shortcut to the port board).
-- **Runners** — one card per runner: install/update (winget → git clone/pull → build), check for upstream changes, launch, stop.
+- **Runners** — one card per runner: install/update (GitHub release → winget → full git clone/pull → build), check for upstream changes, launch, stop.
   Below the runners from `Data\runners.json` it lists **every Portwatch build** as its own runner, so any port can be
   cloned and built from here; those entries have no fixed recipe, so the launcher detects `Cargo.toml` (cargo build)
   or `CMakeLists.txt` (cmake build) and launches the newest exe the build produced.
@@ -116,7 +117,8 @@ when the app is not installed.
 - `check` is either `command:<exe>` (looked up with `where`) or `vsbuildtools` (vswhere).
 - `{gameExe}` and `{gameFolder}` in `launchArgs` are replaced at launch.
 - `consoleArgs` and `recommended` are optional; add them only from the runner's own documentation.
-- Sources are cloned to `%LOCALAPPDATA%\ViWallncher\sources\<id>` and built there with `cmd.exe`.
+- Sources are cloned (the whole repository) to `%LOCALAPPDATA%\ViWallncher\sources\<id>` and built there with `cmd.exe`. A release install is unpacked into the same folder and its tag is kept in `.vi-release`.
+- Install tries the newest GitHub release first: it picks a Windows `.zip` or `.exe` asset, skips checksums and symbols, and only builds from source when no such asset exists.
 
 ## Notes
 

@@ -5,15 +5,97 @@ namespace ViWallncher.Services;
 
 public sealed class RunnerService
 {
+    /// <summary>Marks a source folder that holds an unpacked GitHub release instead of a build.</summary>
+    public const string ReleaseMarkerName = ".vi-release";
+
+    private static readonly object ExeCacheGate = new();
+    private static readonly Dictionary<string, (string Exe, DateTime CheckedUtc)> ExeCache =
+        new(StringComparer.OrdinalIgnoreCase);
+    private static readonly TimeSpan ExeCacheLifetime = TimeSpan.FromSeconds(20);
+
+    private readonly ReleaseService _releaseService = new();
+
     public static string SourceDir(RunnerProfile p) => Path.Combine(Paths.Root, "sources", p.Id);
 
+    public static string ReleaseMarkerPath(RunnerProfile p) => Path.Combine(SourceDir(p), ReleaseMarkerName);
+
+    /// <summary>Tag recorded by the last release install, or an empty string.</summary>
+    public static string ReadReleaseTag(string dir)
+    {
+        try
+        {
+            var marker = Path.Combine(dir, ReleaseMarkerName);
+            if (!File.Exists(marker)) return "";
+
+            foreach (var line in File.ReadLines(marker))
+                return line.Trim();
+        }
+        catch
+        {
+            // A damaged marker simply means "not a release install".
+        }
+
+        return "";
+    }
+
+    /// <summary>Executable recorded by the last release install, or an empty string.</summary>
+    public static string ReadReleaseExe(string dir)
+    {
+        try
+        {
+            var marker = Path.Combine(dir, ReleaseMarkerName);
+            if (!File.Exists(marker)) return "";
+
+            var lines = File.ReadAllLines(marker);
+            if (lines.Length < 2) return "";
+
+            var relative = lines[1].Trim();
+            if (relative.Length == 0) return "";
+
+            var exe = Path.Combine(dir, relative);
+            return File.Exists(exe) ? exe : "";
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    /// <summary>
+    /// A release install records the executable it unpacked, so the profile's source layout does
+    /// not matter. The result is cached because the UI asks for it several times per refresh.
+    /// </summary>
     public static string ExePath(RunnerProfile p)
     {
         var dir = SourceDir(p);
-        if (!string.IsNullOrWhiteSpace(p.Exe))
-            return Path.Combine(dir, p.Exe.Replace('\\', Path.DirectorySeparatorChar));
 
-        return FindBuiltExe(dir);
+        lock (ExeCacheGate)
+        {
+            if (ExeCache.TryGetValue(dir, out var cached) &&
+                DateTime.UtcNow - cached.CheckedUtc < ExeCacheLifetime)
+                return cached.Exe;
+        }
+
+        var releaseExe = ReadReleaseExe(dir);
+        string exe;
+        if (releaseExe.Length > 0)
+            exe = releaseExe;
+        else if (!string.IsNullOrWhiteSpace(p.Exe))
+            exe = Path.Combine(dir, p.Exe.Replace('\\', Path.DirectorySeparatorChar));
+        else
+            exe = FindBuiltExe(dir);
+
+        lock (ExeCacheGate) ExeCache[dir] = (exe, DateTime.UtcNow);
+        return exe;
+    }
+
+    /// <summary>Searches a folder for a runnable executable, e.g. a freshly unpacked release.</summary>
+    public static string FindExeIn(string dir) => FindBuiltExe(dir);
+
+    /// <summary>Drops cached executable lookups after the source tree or its build output changed.</summary>
+    public static void InvalidateExeCache()
+    {
+        lock (ExeCacheGate) ExeCache.Clear();
     }
 
     public bool IsInstalled(RunnerProfile p)
@@ -98,13 +180,39 @@ public sealed class RunnerService
             return false;
         }
 
+        var dir = SourceDir(p);
+        InvalidateExeCache();
+
+        // A usable GitHub release installs without a clone or a toolchain. A checkout that never
+        // produced a runnable build (a failed cargo build, for example) gets the release too,
+        // instead of retrying the same build forever.
+        var hasSource = Directory.Exists(Path.Combine(dir, ".git"));
+        var releaseInstalled = File.Exists(Path.Combine(dir, ReleaseMarkerName));
+
+        if (!hasSource || releaseInstalled || !IsInstalled(p))
+        {
+            var releaseTag = await _releaseService.InstallAsync(p, dir, log, ct);
+            if (releaseTag != null)
+            {
+                config.InstalledVersions[p.Id] = releaseTag;
+                InvalidateExeCache();
+                log($"[ok] {p.Name} is ready (GitHub release {releaseTag}).");
+                return true;
+            }
+
+            if (releaseInstalled && IsInstalled(p))
+            {
+                log($"[..] {p.Name}: release update failed; keeping the installed release.");
+                return true;
+            }
+        }
+
         log($"=== {p.Name}: requirements ===");
         foreach (var dependency in p.Dependencies)
         {
             if (!await EnsureDependencyAsync(dependency, log, ct)) return false;
         }
 
-        var dir = SourceDir(p);
         if (Directory.Exists(Path.Combine(dir, ".git")))
         {
             log("=== Source: git pull --ff-only ===");
@@ -118,13 +226,16 @@ public sealed class RunnerService
         {
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
             Directory.CreateDirectory(Path.GetDirectoryName(dir)!);
-            log("=== Source: git clone --depth 1 ===");
-            if (await ProcessRunner.RunAsync("git", $"clone --depth 1 \"{p.GitUrl}\" \"{dir}\"", null, log, ct) != 0)
+            log("=== Source: git clone (full repository) ===");
+            if (await ProcessRunner.RunAsync("git", $"clone \"{p.GitUrl}\" \"{dir}\"", null, log, ct) != 0)
             {
                 log("[!!] git clone failed.");
                 return false;
             }
         }
+
+        // The working tree changed, so anything cached about its built output is stale.
+        InvalidateExeCache();
 
         var revision = await GetHeadAsync(dir, ct);
         if (revision.Length > 0) config.InstalledVersions[p.Id] = revision;
@@ -147,6 +258,8 @@ public sealed class RunnerService
             }
         }
 
+        InvalidateExeCache();
+
         if (!IsInstalled(p))
         {
             log($"[!!] Build finished but no executable was found for {p.Name}. Set 'exe' in Data\\runners.json if it builds elsewhere.");
@@ -161,10 +274,24 @@ public sealed class RunnerService
     public async Task<(string Message, bool UpdateAvailable)> CheckForUpdateAsync(
         RunnerProfile p, CancellationToken ct)
     {
-        if (!Directory.Exists(Path.Combine(SourceDir(p), ".git")))
-            return ("Install the runner first.", false);
+        var dir = SourceDir(p);
 
-        var local = await GetHeadAsync(SourceDir(p), ct, full: true);
+        if (!Directory.Exists(Path.Combine(dir, ".git")))
+        {
+            if (!Directory.Exists(dir)) return ("Install the runner first.", false);
+
+            var installed = ReadReleaseTag(dir);
+            if (installed.Length == 0) return ("Install the runner first.", false);
+
+            var release = await _releaseService.GetLatestAsync(p, ct);
+            if (release == null) return ("No GitHub releases found.", false);
+
+            return string.Equals(installed, release.Tag, StringComparison.OrdinalIgnoreCase)
+                ? ($"Up to date (release {release.Tag}).", false)
+                : ($"Update available: GitHub release {release.Tag}.", true);
+        }
+
+        var local = await GetHeadAsync(dir, ct, full: true);
         if (local.Length == 0) return ("Unknown revision.", false);
 
         var lines = new List<string>();

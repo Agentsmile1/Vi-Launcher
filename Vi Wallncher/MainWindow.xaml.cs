@@ -38,7 +38,9 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, TextBlock> _cardStatus = new();
     private readonly Dictionary<string, Border> _portRows = new();
     private readonly Dictionary<string, Border> _portBars = new();
-    private readonly StringBuilder _logHistory = new();
+    private readonly Queue<string> _pendingLog = new();
+    private bool _logFlushQueued;
+    private int _logChars;
 
     private AppConfig _config = new();
     private List<RunnerProfile> _baseRunners = new();
@@ -66,7 +68,7 @@ public partial class MainWindow : Window
         _seenPorts = new HashSet<string>(_config.SeenPorts ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
         _watchTimer.Tick += WatchTick;
 
-        AppendLog("Vi Wallncher 0.3.3");
+        AppendLog("Vi Wallncher 0.4.0");
         LoadRunners();
 
         ShowPage("home");
@@ -131,6 +133,8 @@ public partial class MainWindow : Window
 
     private void LoadRunners()
     {
+        RunnerService.InvalidateExeCache();
+
         try
         {
             _baseRunners = _configService.LoadRunners();
@@ -652,32 +656,53 @@ public partial class MainWindow : Window
         var runner = _selected;
         if (runner == null || _taskCts != null) return;
 
+        await InstallRunnerAsync(runner);
+    }
+
+    /// <summary>One install/update run, shared by the Install button and the Play button.</summary>
+    private async Task<bool> InstallRunnerAsync(RunnerProfile runner)
+    {
         _taskCts = new CancellationTokenSource();
         UpdateRunState();
-        DetailInstallButton.Content = "Working…";
+        DetailInstallButton.Content = "Working\u2026";
 
         try
         {
             var ok = await _runnerService.InstallOrUpdateAsync(runner, _config, AppendLog, _taskCts.Token);
             _configService.Save(_config);
             AppendLog(ok ? $"[ok] {runner.Name} is ready to launch." : $"[!!] {runner.Name} is not ready.");
+            return ok;
         }
         catch (OperationCanceledException)
         {
             AppendLog("[..] Cancelled.");
+            return false;
         }
         catch (Exception ex)
         {
             AppendLog("[!!] " + ex.Message);
+            return false;
         }
         finally
         {
             _taskCts.Dispose();
             _taskCts = null;
             RefreshAll();
-            if (_selected != null)
-                DetailInstallButton.Content = _runnerService.IsInstalled(_selected) ? "Update / Rebuild" : "Install";
         }
+    }
+
+    /// <summary>Play installs the runner first when it has never been installed.</summary>
+    private async Task<bool> EnsureInstalledAsync(RunnerProfile runner)
+    {
+        if (_taskCts != null)
+        {
+            AppendLog("[..] Another install or update is still running.");
+            return false;
+        }
+
+        AppendLog($"[..] {runner.Name} is not installed yet \u2014 installing it now.");
+        var ok = await InstallRunnerAsync(runner);
+        return ok && _runnerService.IsInstalled(runner);
     }
 
     private void DetailCancel_Click(object sender, RoutedEventArgs e)
@@ -711,7 +736,19 @@ public partial class MainWindow : Window
 
     private void HomePlay_Click(object sender, RoutedEventArgs e) => LaunchSelected();
 
-    private void LaunchSelected()
+    private async void LaunchSelected()
+    {
+        try
+        {
+            await LaunchSelectedAsync();
+        }
+        catch (Exception ex)
+        {
+            AppendLog("[!!] " + ex.Message);
+        }
+    }
+
+    private async Task LaunchSelectedAsync()
     {
         var runner = _selected;
         if (runner == null) return;
@@ -722,17 +759,27 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (!_runnerService.IsInstalled(runner) && !await EnsureInstalledAsync(runner))
+        {
+            AppendLog($"[!!] {runner.Name} could not be installed, so Play cannot start it.");
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(_config.GameExe) || !File.Exists(_config.GameExe))
         {
-            AppendLog("[!!] Choose the game executable in Settings first.");
-            ShowPage("settings");
-            return;
+            AppendLog("[..] Choose the game executable to launch with.");
+            BrowseGameExe();
+            if (string.IsNullOrWhiteSpace(_config.GameExe) || !File.Exists(_config.GameExe))
+            {
+                AppendLog("[!!] No game executable chosen.");
+                return;
+            }
         }
 
         var exe = RunnerService.ExePath(runner);
         if (!File.Exists(exe))
         {
-            AppendLog($"[!!] {runner.Name} is not built yet. Click Install first.");
+            AppendLog($"[!!] {runner.Name} is not installed. Press Install to try again.");
             return;
         }
 
@@ -762,7 +809,13 @@ public partial class MainWindow : Window
             process.ErrorDataReceived += (_, ev) => { if (ev.Data != null) AppendLog(ev.Data); };
             process.Exited += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
             {
-                AppendLog($"[ok] {runner.Name} closed.");
+                var exitCode = -1;
+                try { exitCode = process.ExitCode; }
+                catch { /* already disposed */ }
+
+                AppendLog(exitCode == 0
+                    ? $"[ok] {runner.Name} closed."
+                    : $"[!!] {runner.Name} exited with code {exitCode}.");
                 _gameProcess = null;
                 UpdateRunState();
                 RefreshAll();
@@ -1486,24 +1539,64 @@ public partial class MainWindow : Window
 
     private void AppendLog(string line)
     {
-        if (!Dispatcher.CheckAccess())
+        AppLog.Write(line);
+
+        lock (_pendingLog)
         {
-            Dispatcher.BeginInvoke(new Action(() => AppendLog(line)));
-            return;
+            _pendingLog.Enqueue(line);
+            if (_logFlushQueued) return;
+            _logFlushQueued = true;
         }
 
-        if (LogBox.Text.Length > 250_000) LogBox.Clear();
+        if (Dispatcher.HasShutdownStarted) return;
 
-        _logHistory.AppendLine(line);
-        LogBox.AppendText(line + Environment.NewLine);
+        try
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(FlushLog));
+        }
+        catch (InvalidOperationException)
+        {
+            lock (_pendingLog) _logFlushQueued = false;
+        }
+    }
+
+    /// <summary>
+    /// Paints everything buffered in a single pass. A build emits thousands of lines, and doing
+    /// one layout pass per line (plus a full TextBox.Text copy just to measure its length, and one
+    /// append per line) made the window crawl while a runner built.
+    /// </summary>
+    private void FlushLog()
+    {
+        var batch = new StringBuilder();
+        lock (_pendingLog)
+        {
+            if (_pendingLog.Count == 0)
+            {
+                _logFlushQueued = false;
+                return;
+            }
+
+            while (_pendingLog.Count > 0) batch.AppendLine(_pendingLog.Dequeue());
+            _logFlushQueued = false;
+        }
+
+        if (_logChars > 250_000)
+        {
+            LogBox.Clear();
+            _logChars = 0;
+        }
+
+        var text = batch.ToString();
+        LogBox.AppendText(text);
+        _logChars += text.Length;
         LogBox.ScrollToEnd();
-        AppLog.Write(line);
     }
 
     private void LogClear_Click(object sender, RoutedEventArgs e)
     {
+        lock (_pendingLog) _pendingLog.Clear();
         LogBox.Clear();
-        _logHistory.Clear();
+        _logChars = 0;
     }
 
     private void LogCopy_Click(object sender, RoutedEventArgs e)
