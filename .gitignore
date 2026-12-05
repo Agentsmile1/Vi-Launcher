@@ -1,3 +1,6 @@
+# Local tooling (WiX CLI, helper scripts)
+.tools/
+
 # Build output
 bin/
 obj/

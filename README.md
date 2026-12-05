@@ -49,7 +49,7 @@ The output in `publish\` needs `Data\runners.json` beside `ViWallncher.exe` (cop
 ```powershell
 cd "Vi Wallncher"
 dotnet tool install --tool-path .tools wix --version 5.*     # once
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-0.3.2-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-0.3.3-x64.msi
 ```
 
 The MSI installs to `C:\Program Files\Vi Wallncher`, creates all-users Start Menu and desktop shortcuts

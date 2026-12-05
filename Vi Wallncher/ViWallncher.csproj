@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>ViWallncher</AssemblyName>
     <RootNamespace>ViWallncher</RootNamespace>
-    <Version>0.3.2</Version>
+    <Version>0.3.3</Version>
     <Product>Vi Wallncher</Product>
     <AssemblyTitle>Vi Wallncher</AssemblyTitle>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>

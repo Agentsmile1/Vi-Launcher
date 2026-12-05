@@ -22,7 +22,7 @@ The published folder needs `Data\runners.json` next to `ViWallncher.exe` (it is 
 
 ## Install for all users (Windows Search)
 
-`dist\ViWallncher-0.3.2-x64.msi` installs the app to `C:\Program Files\Vi Wallncher` and creates a
+`dist\ViWallncher-0.3.3-x64.msi` installs the app to `C:\Program Files\Vi Wallncher` and creates a
 shortcut in the all-users Start Menu, which is what makes it show up in Windows Search for every account
 on the PC, plus a desktop shortcut and an entry in Settings → Apps (uninstall from there).
 
@@ -33,10 +33,10 @@ Rebuild the setup after a new `dotnet publish`:
 dotnet tool install --tool-path .tools wix --version 5.*
 
 # build the MSI (run from the project folder)
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-0.3.2-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-0.3.3-x64.msi
 ```
 
-Install silently with `msiexec /i dist\ViWallncher-0.3.2-x64.msi` (elevates), or just double-click it.
+Install silently with `msiexec /i dist\ViWallncher-0.3.3-x64.msi` (elevates), or just double-click it.
 Bump `Version` in `installer\Package.wxs` and the csproj for a new release; the `UpgradeCode` stays the
 same so a newer MSI replaces the old install. The MSI is unsigned, so SmartScreen may warn on other PCs.
 

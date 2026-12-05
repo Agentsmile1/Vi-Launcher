@@ -101,7 +101,7 @@
                                         Padding="8,5" Margin="0,9,0,0" Click="HomeChooseGame_Click"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="v0.3.2" FontSize="10" Foreground="{StaticResource MutedBrush}"
+                        <TextBlock Text="v0.3.3" FontSize="10" Foreground="{StaticResource MutedBrush}"
                                    Margin="4,10,0,0"/>
                     </StackPanel>
                 </Grid>

@@ -1,7 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Vi Wallncher"
            Manufacturer="Vi Wallncher"
-           Version="0.3.2"
+           Version="0.3.3"
            UpgradeCode="8F3C2B71-5D64-4A9E-9C1B-2E7A4D6F8B03"
            Scope="perMachine"
            Compressed="yes">

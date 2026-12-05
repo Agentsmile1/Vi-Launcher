@@ -66,7 +66,7 @@ public partial class MainWindow : Window
         _seenPorts = new HashSet<string>(_config.SeenPorts ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
         _watchTimer.Tick += WatchTick;
 
-        AppendLog("Vi Wallncher 0.3.2");
+        AppendLog("Vi Wallncher 0.3.3");
         LoadRunners();
 
         ShowPage("home");
