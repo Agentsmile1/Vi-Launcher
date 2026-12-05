@@ -1,0 +1,1514 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using ViWallncher.Models;
+using ViWallncher.Services;
+
+namespace ViWallncher;
+
+public partial class MainWindow : Window
+{
+    private const string DiscordInviteCode = "SErkDmdGCT";
+
+    private static readonly Brush CardIdleBrush = new SolidColorBrush(Color.FromRgb(0x19, 0x0E, 0x26));
+    private static readonly Brush CardSelectedBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x12, 0x38));
+    private static readonly Brush OutlineBrush = new SolidColorBrush(Color.FromRgb(0x3B, 0x23, 0x50));
+    private static readonly Brush AccentBrush2 = new SolidColorBrush(Color.FromRgb(0xFF, 0x2E, 0x9A));
+    private static readonly Brush MutedBrush2 = new SolidColorBrush(Color.FromRgb(0xB9, 0xA0, 0xCC));
+    private static readonly Brush GoodBrush2 = new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80));
+    private static readonly Brush WarnBrush2 = new SolidColorBrush(Color.FromRgb(0xFF, 0xC1, 0x45));
+    private static readonly Brush BadBrush2 = new SolidColorBrush(Color.FromRgb(0xFF, 0x60, 0x7D));
+    private static readonly Brush PillIdleBrush = new SolidColorBrush(Color.FromRgb(0x24, 0x15, 0x35));
+    private static readonly Brush PickPillBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x12, 0x50));
+    private static readonly Brush CyanBrush2 = new SolidColorBrush(Color.FromRgb(0x2F, 0xF3, 0xE0));
+    private static readonly CubicEase EaseOut = new() { EasingMode = EasingMode.EaseOut };
+
+    private readonly ConfigService _configService = new();
+    private readonly RunnerService _runnerService = new();
+    private readonly PortsService _portsService = new();
+    private readonly Dictionary<string, Border> _cards = new();
+    private readonly Dictionary<string, TextBlock> _cardStatus = new();
+    private readonly Dictionary<string, Border> _portRows = new();
+    private readonly Dictionary<string, Border> _portBars = new();
+    private readonly StringBuilder _logHistory = new();
+
+    private AppConfig _config = new();
+    private List<RunnerProfile> _baseRunners = new();
+    private List<RunnerProfile> _runners = new();
+    private RunnerProfile? _selected;
+    private PortBuild? _selectedPort;
+    private Process? _gameProcess;
+    private CancellationTokenSource? _taskCts;
+    private PortsSnapshot? _ports;
+    private bool _portsLoading;
+    private readonly DispatcherTimer _watchTimer = new();
+    private readonly HashSet<string> _newPorts = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> _seenPorts = new(StringComparer.OrdinalIgnoreCase);
+    private string _portsSignature = "";
+    private int _newBadgeCount;
+    private int _watchFailures;
+
+    private int WatchMinutes => Math.Clamp(_config.WatchMinutes, 1, 60);
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        _config = _configService.Load();
+        _seenPorts = new HashSet<string>(_config.SeenPorts ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+        _watchTimer.Tick += WatchTick;
+
+        AppendLog("Vi Wallncher 0.3.2");
+        LoadRunners();
+
+        ShowPage("home");
+        RefreshAll();
+        _ = LoadPortsAsync(force: false);
+        SetupWatch();
+
+        Opacity = 0;
+        Loaded += OnWindowLoaded;
+    }
+
+    // ---------------------------------------------------------------- motion
+
+    private void OnWindowLoaded(object sender, RoutedEventArgs e)
+    {
+        BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)));
+
+        if (RootGrid.RenderTransform is TranslateTransform root)
+        {
+            root.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(340)) { EasingFunction = EaseOut });
+        }
+    }
+
+    private static void AnimateIn(FrameworkElement element, double offsetY = 10)
+    {
+        if (element.RenderTransform is not TranslateTransform transform)
+        {
+            transform = new TranslateTransform();
+            element.RenderTransform = transform;
+        }
+
+        transform.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(offsetY, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = EaseOut });
+        element.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(0.15, 1, TimeSpan.FromMilliseconds(230)) { EasingFunction = EaseOut });
+    }
+
+    private static void AttachHover(FrameworkElement element, double dx, double dy)
+    {
+        var transform = new TranslateTransform();
+        element.RenderTransform = transform;
+
+        element.MouseEnter += (_, _) => Glide(transform, dx, dy, 90);
+        element.MouseLeave += (_, _) =>
+        {
+            // MouseLeave also fires when the cursor moves onto a child element.
+            if (!element.IsMouseOver) Glide(transform, 0, 0, 140);
+        };
+    }
+
+    private static void Glide(TranslateTransform transform, double x, double y, int milliseconds)
+    {
+        var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+        transform.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(x, TimeSpan.FromMilliseconds(milliseconds)) { EasingFunction = ease });
+        transform.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(y, TimeSpan.FromMilliseconds(milliseconds)) { EasingFunction = ease });
+    }
+
+    // ---------------------------------------------------------------- data
+
+    private void LoadRunners()
+    {
+        try
+        {
+            _baseRunners = _configService.LoadRunners();
+        }
+        catch (Exception ex)
+        {
+            _baseRunners = new List<RunnerProfile>();
+            AppendLog("[!!] " + ex.Message);
+        }
+
+        if (string.IsNullOrWhiteSpace(_config.GameFolder) && !string.IsNullOrWhiteSpace(_config.GameExe))
+            _config.GameFolder = Path.GetDirectoryName(_config.GameExe) ?? "";
+
+        MergeTrackerRunners();
+        BuildRunnerCards();
+    }
+
+    /// <summary>Adds every Portwatch build that is not already one of the curated runners.</summary>
+    private bool MergeTrackerRunners()
+    {
+        var merged = new List<RunnerProfile>(_baseRunners);
+        var known = new HashSet<string>(
+            _baseRunners.Select(r => RepoKey(r.GitUrl)).Where(k => k.Length > 0),
+            StringComparer.OrdinalIgnoreCase);
+
+        if (_ports != null)
+        {
+            foreach (var build in _ports.Builds)
+            {
+                if (string.IsNullOrWhiteSpace(build.Repo)) continue;
+                if (!known.Add(RepoKey(build.Repo))) continue;
+                merged.Add(TrackerRunner(build));
+            }
+        }
+
+        var changed = merged.Count != _runners.Count ||
+                      !merged.Select(r => r.Id).SequenceEqual(_runners.Select(r => r.Id));
+        _runners = merged;
+
+        if (changed)
+            AppendLog($"[..] Runners: {_baseRunners.Count} set up + {merged.Count - _baseRunners.Count} Portwatch ports.");
+
+        return changed;
+    }
+
+    private static RunnerProfile TrackerRunner(PortBuild build)
+    {
+        var repo = build.Repo.Trim();
+        var url = repo.Contains("://", StringComparison.Ordinal) ? repo : "https://github.com/" + repo.Trim('/');
+
+        return new RunnerProfile
+        {
+            Id = "port-" + Slug(repo),
+            Name = build.Name,
+            GitUrl = url,
+            AutoBuild = true,
+            LaunchArgs = "run \"{gameExe}\"",
+            Notes = (build.Scored ? $"Portwatch rank #{build.Rank} at {build.Score:0.0}%." : "Portwatch build, still being tested.")
+                    + " Builds from source automatically (Cargo or CMake) and launches the newest exe it finds.",
+            Dependencies = PortDependencies(),
+        };
+    }
+
+    /// <summary>Toolchain a source build normally needs, installed on demand with winget.</summary>
+    private static List<RunnerDependency> PortDependencies() => new()
+    {
+        new RunnerDependency { Name = "Git", WingetId = "Git.Git", Check = "command:git" },
+        new RunnerDependency
+        {
+            Name = "Visual Studio Build Tools (C++)",
+            WingetId = "Microsoft.VisualStudio.2022.BuildTools",
+            Check = "vsbuildtools",
+            WingetOverride = "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended",
+        },
+        new RunnerDependency { Name = "Rust (rustup)", WingetId = "Rustlang.Rustup", Check = "command:cargo" },
+    };
+
+    /// <summary>"https://github.com/Owner/Repo.git" and "Owner/Repo" both become "owner/repo".</summary>
+    private static string RepoKey(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return "";
+        var value = url.Trim();
+        if (value.EndsWith(".git", StringComparison.OrdinalIgnoreCase)) value = value[..^4];
+        value = value.TrimEnd('/');
+        var index = value.IndexOf("github.com/", StringComparison.OrdinalIgnoreCase);
+        return (index >= 0 ? value[(index + "github.com/".Length)..] : value).ToLowerInvariant();
+    }
+
+    private static string Slug(string value)
+    {
+        var builder = new StringBuilder();
+        foreach (var c in value.ToLowerInvariant())
+        {
+            if (char.IsLetterOrDigit(c)) builder.Append(c);
+            else if (builder.Length > 0 && builder[^1] != '-') builder.Append('-');
+        }
+
+        var slug = builder.ToString().Trim('-');
+        return slug.Length <= 60 ? slug : slug[..60].Trim('-');
+    }
+
+    private void BuildRunnerCards()
+    {
+        RunnerList.Children.Clear();
+        _cards.Clear();
+        _cardStatus.Clear();
+        var headerAdded = false;
+
+        foreach (var runner in _runners)
+        {
+            if (runner.AutoBuild && !headerAdded)
+            {
+                RunnerList.Children.Add(RunnerSectionHeader($"PORTPWATCH PORTS · {_runners.Count(r => r.AutoBuild)}"));
+                headerAdded = true;
+            }
+
+            var card = CreateRunnerCard(runner);
+            _cards[runner.Id] = card;
+            RunnerList.Children.Add(card);
+        }
+
+        var trackerCount = _runners.Count(r => r.AutoBuild);
+        RunnerSubtitle.Text = trackerCount > 0
+            ? $"{_baseRunners.Count} runners you set up, plus {trackerCount} Portwatch ports. Any of them builds from source on your PC."
+            : "Built from source on your PC.";
+
+        var selectable = _runners.FirstOrDefault(r => r.Id == _config.SelectedRunnerId) ?? _runners.FirstOrDefault();
+        SelectRunner(selectable, persist: false);
+    }
+
+    private static TextBlock RunnerSectionHeader(string text) => new()
+    {
+        Text = text,
+        FontSize = 10,
+        FontWeight = FontWeights.SemiBold,
+        Foreground = MutedBrush2,
+        Margin = new Thickness(2, 14, 0, 7),
+    };
+
+    private Border CreateRunnerCard(RunnerProfile runner)
+    {
+        var name = new TextBlock
+        {
+            Text = runner.Name,
+            FontSize = 13.5,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+
+        var status = new TextBlock
+        {
+            Text = RunnerStatusText(runner),
+            FontSize = 11,
+            Foreground = MutedBrush2,
+            Margin = new Thickness(0, 4, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        _cardStatus[runner.Id] = status;
+
+        var repo = new TextBlock
+        {
+            Text = RepoLabel(runner),
+            FontSize = 10.5,
+            Foreground = MutedBrush2,
+            Margin = new Thickness(0, 2, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+
+        var dot = new System.Windows.Shapes.Ellipse
+        {
+            Width = 7,
+            Height = 7,
+            Fill = _runnerService.IsInstalled(runner) ? GoodBrush2 : OutlineBrush,
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        var header = new StackPanel { Orientation = Orientation.Horizontal };
+        header.Children.Add(dot);
+        header.Children.Add(name);
+
+        var content = new StackPanel();
+        content.Children.Add(header);
+        content.Children.Add(status);
+        content.Children.Add(repo);
+
+        var card = new Border
+        {
+            Style = (Style)FindResource("Card"),
+            Padding = new Thickness(13, 11, 13, 11),
+            Margin = new Thickness(0, 0, 0, 8),
+            Cursor = Cursors.Hand,
+            Background = CardIdleBrush,
+            BorderBrush = OutlineBrush,
+            Child = content,
+        };
+
+        AttachHover(card, 3, 0);
+        card.MouseLeftButtonUp += (_, _) => SelectRunner(runner, persist: true);
+        return card;
+    }
+
+    private string RepoLabel(RunnerProfile runner)
+    {
+        if (string.IsNullOrWhiteSpace(runner.GitUrl)) return "no repository set";
+        try
+        {
+            var uri = new Uri(runner.GitUrl);
+            return uri.Host + uri.AbsolutePath.TrimEnd('/');
+        }
+        catch
+        {
+            return runner.GitUrl;
+        }
+    }
+
+    private string RunnerStatusText(RunnerProfile runner)
+    {
+        if (!_runnerService.IsInstalled(runner)) return "not installed";
+        var version = _config.InstalledVersions.TryGetValue(runner.Id, out var v) ? v : "";
+        return string.IsNullOrWhiteSpace(version) ? "built" : "built · " + version;
+    }
+
+    private void SelectRunner(RunnerProfile? runner, bool persist)
+    {
+        _selected = runner;
+
+        if (runner != null)
+        {
+            _config.SelectedRunnerId = runner.Id;
+            if (persist) _configService.Save(_config);
+        }
+
+        foreach (var (id, card) in _cards)
+        {
+            var selected = runner != null && id == runner.Id;
+            card.Background = selected ? CardSelectedBrush : CardIdleBrush;
+            card.BorderBrush = selected ? AccentBrush2 : OutlineBrush;
+        }
+
+        RefreshDetail();
+        RefreshHome();
+    }
+
+    // -------------------------------------------------------------- refresh
+
+    private void RefreshAll()
+    {
+        foreach (var runner in _runners)
+        {
+            var installed = _runnerService.IsInstalled(runner);
+            if (_cardStatus.TryGetValue(runner.Id, out var text))
+                text.Text = RunnerStatusText(runner);
+
+            if (_cards.TryGetValue(runner.Id, out var card) && card.Child is StackPanel panel
+                && panel.Children.Count > 0 && panel.Children[0] is StackPanel header
+                && header.Children.Count > 0 && header.Children[0] is System.Windows.Shapes.Ellipse dot)
+            {
+                dot.Fill = installed ? GoodBrush2 : OutlineBrush;
+            }
+        }
+
+        RefreshDetail();
+        RefreshHome();
+        RefreshSettings();
+        UpdateRunState();
+    }
+
+    private void RefreshDetail()
+    {
+        var runner = _selected;
+        if (runner == null)
+        {
+            DetailName.Text = "No runner";
+            DetailRepo.Text = "";
+            DetailNotes.Text = "Add entries to Data\\runners.json next to the executable.";
+            DetailInstallButton.IsEnabled = false;
+            DetailCheckButton.IsEnabled = false;
+            SetPill(DetailStatusPill, DetailStatusText, "not installed", PillIdleBrush, MutedBrush2);
+            return;
+        }
+
+        DetailName.Text = runner.Name;
+        DetailRepo.Text = string.IsNullOrWhiteSpace(runner.GitUrl)
+            ? "No repository set — add one in Data\\runners.json"
+            : runner.GitUrl;
+        DetailNotes.Text = runner.Notes;
+
+        var installed = _runnerService.IsInstalled(runner);
+        var version = _config.InstalledVersions.TryGetValue(runner.Id, out var v) ? v : "";
+
+        if (installed)
+        {
+            var label = string.IsNullOrWhiteSpace(version) ? "built" : "built · " + version;
+            SetPill(DetailStatusPill, DetailStatusText, label, new SolidColorBrush(Color.FromRgb(0x0E, 0x3A, 0x2E)), GoodBrush2);
+        }
+        else
+        {
+            SetPill(DetailStatusPill, DetailStatusText, "not installed", PillIdleBrush, MutedBrush2);
+        }
+
+        DetailInstallButton.Content = installed ? "Update / Rebuild" : "Install";
+        DetailInstallButton.IsEnabled = _taskCts == null;
+        DetailCheckButton.IsEnabled = _taskCts == null && installed;
+
+        var hasConsole = runner.ConsoleArgs != null;
+        SegConsoleX.IsEnabled = hasConsole;
+        SegConsoleS.IsEnabled = hasConsole;
+        SegConsoleOff.IsEnabled = hasConsole;
+        ConsoleNote.Text = hasConsole
+            ? "Passed to the runner as a command-line switch."
+            : "This runner has no console switch.";
+
+        var mode = _config.ConsoleMode.TryGetValue(runner.Id, out var m) ? m : (hasConsole ? "x" : "off");
+        StyleSegment(SegConsoleX, hasConsole && mode == "x");
+        StyleSegment(SegConsoleS, hasConsole && mode == "s");
+        StyleSegment(SegConsoleOff, hasConsole && mode == "off");
+
+        var hasRecommended = runner.Recommended.Count > 0;
+        GpuAmdButton.IsEnabled = hasRecommended;
+        GpuNvidiaButton.IsEnabled = hasRecommended;
+        GpuOffButton.IsEnabled = hasRecommended;
+        RecButton.IsEnabled = hasRecommended;
+        RecButton.Content = "Recommended: " + (_config.UseRecommended ? "ON" : "OFF");
+
+        var gpu = _config.RunnerGpu.TryGetValue(runner.Id, out var g) ? g : "off";
+        StyleSegment(GpuAmdButton, hasRecommended && gpu == "amd");
+        StyleSegment(GpuNvidiaButton, hasRecommended && gpu == "nvidia");
+        StyleSegment(GpuOffButton, !hasRecommended || gpu == "off");
+
+        if (!hasRecommended)
+        {
+            GpuNote.Text = "This runner does not define recommended settings.";
+        }
+        else
+        {
+            var key = gpu == "off" ? "both" : gpu;
+            if (!runner.Recommended.TryGetValue(key, out var set)) runner.Recommended.TryGetValue("both", out set);
+            GpuNote.Text = (!_config.UseRecommended
+                ? "Recommended settings are off. "
+                : "") + (string.IsNullOrWhiteSpace(set?.Summary) ? "Uses the runner's own defaults." : set!.Summary);
+        }
+    }
+
+    private void RefreshHome()
+    {
+        var runner = _selected;
+        HomeRunnerName.Text = runner?.Name ?? "No runner";
+        HomeRunnerNote.Text = runner?.Notes ?? "Add a runner in Data\\runners.json.";
+
+        var installed = _runners.Count(r => _runnerService.IsInstalled(r));
+        HomeInstalledValue.Text = $"{installed}/{_runners.Count}";
+
+        var gameExe = string.IsNullOrWhiteSpace(_config.GameExe) ? "not set" : _config.GameExe;
+        HomeGameExe.Text = gameExe;
+        SideGameExe.Text = gameExe;
+        HomeGameFolder.Text = string.IsNullOrWhiteSpace(_config.GameFolder) ? "not set" : _config.GameFolder;
+
+        if (runner != null && _runnerService.IsInstalled(runner))
+            SetPill(HomeStatusPill, HomeStatusText, RunnerStatusText(runner),
+                new SolidColorBrush(Color.FromRgb(0x0E, 0x3A, 0x2E)), GoodBrush2);
+        else
+            SetPill(HomeStatusPill, HomeStatusText, "not installed", PillIdleBrush, MutedBrush2);
+
+        var picked = _ports?.Builds.FirstOrDefault(b =>
+            !string.IsNullOrWhiteSpace(_config.PickedPort) &&
+            string.Equals(b.Name, _config.PickedPort, StringComparison.OrdinalIgnoreCase));
+
+        if (picked != null)
+        {
+            HomePickName.Text = picked.Name;
+            SetPill(HomePickPill, HomePickScore, picked.Scored ? picked.Score.ToString("0.0") + "%" : "unranked",
+                PickPillBrush, Brushes.White);
+
+            var milestone = string.IsNullOrWhiteSpace(picked.Reached)
+                ? "chosen by you"
+                : char.ToUpperInvariant(picked.Reached[0]) + picked.Reached[1..] + " · chosen by you";
+            HomePickDetail.Text = milestone;
+        }
+        else
+        {
+            HomePickName.Text = "not picked yet";
+            SetPill(HomePickPill, HomePickScore, "—", PillIdleBrush, MutedBrush2);
+
+            var leader = _ports?.Builds.FirstOrDefault(b => b.Scored && b.Rank == 1);
+            HomePickDetail.Text = leader != null
+                ? $"Leading build right now: {leader.Name} ({leader.Score:0.0}%). Open PortsWatching to pick yours."
+                : "Open PortsWatching to compare every build and pick the one you want.";
+        }
+    }
+
+    private void RefreshSettings()
+    {
+        SettingsGameFolderBox.Text = string.IsNullOrWhiteSpace(_config.GameFolder) ? "" : _config.GameFolder;
+        SettingsGameExeBox.Text = string.IsNullOrWhiteSpace(_config.GameExe) ? "" : _config.GameExe;
+        SettingsDataPath.Text = Paths.Root;
+        UpdateWatchUi();
+    }
+
+    private void UpdateRunState()
+    {
+        var running = _gameProcess != null && !_gameProcess.HasExited;
+        var busy = _taskCts != null;
+
+        DetailLaunchButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+        DetailStopButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        HomePlayButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+        HomeStopButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+
+        DetailCancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        DetailInstallButton.IsEnabled = !busy;
+        DetailCheckButton.IsEnabled = !busy && _selected != null && _runnerService.IsInstalled(_selected);
+    }
+
+    private static void SetPill(Border pill, TextBlock text, string label, Brush background, Brush foreground)
+    {
+        pill.Background = background;
+        text.Text = label;
+        text.Foreground = foreground;
+    }
+
+    private void StyleSegment(Button button, bool on)
+    {
+        button.Background = on ? AccentBrush2 : Brushes.Transparent;
+        button.BorderBrush = on ? AccentBrush2 : OutlineBrush;
+        button.Foreground = on ? Brushes.White : MutedBrush2;
+        button.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
+    }
+
+    // ----------------------------------------------------------- navigation
+
+    private void Nav_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string page }) ShowPage(page);
+    }
+
+    private void ShowPage(string page)
+    {
+        HomePage.Visibility = page == "home" ? Visibility.Visible : Visibility.Collapsed;
+        RunnersPage.Visibility = page == "runners" ? Visibility.Visible : Visibility.Collapsed;
+        PortsPage.Visibility = page == "ports" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPage.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
+
+        if (page == "ports" && _ports == null) _ = LoadPortsAsync(force: false);
+
+        if (page == "ports")
+        {
+            _newBadgeCount = 0;
+            UpdateNavBadge();
+        }
+
+        var selectedBackground = new SolidColorBrush(Color.FromRgb(0x2A, 0x12, 0x38));
+        foreach (var (button, key) in new[] { (NavHome, "home"), (NavRunners, "runners"), (NavPorts, "ports"), (NavSettings, "settings") })
+        {
+            var on = key == page;
+            button.Background = on ? selectedBackground : Brushes.Transparent;
+            button.Foreground = on ? Brushes.White : MutedBrush2;
+            button.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+
+        FrameworkElement shown = page switch
+        {
+            "runners" => RunnersPage,
+            "ports" => PortsPage,
+            "settings" => SettingsPage,
+            _ => HomePage,
+        };
+        AnimateIn(shown, 12);
+    }
+
+    private void BrowsePorts_Click(object sender, RoutedEventArgs e) => ShowPage("ports");
+
+    // --------------------------------------------------------------- window
+
+    private void TitleBar_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed) return;
+        try { DragMove(); }
+        catch { /* released before the drag started */ }
+    }
+
+    private void Min_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        _watchTimer.Stop();
+        _configService.Save(_config);
+        _taskCts?.Cancel();
+        base.OnClosing(e);
+    }
+
+    private void Discord_Click(object sender, RoutedEventArgs e)
+    {
+        AppendLog("[..] Opening the Discord invite…");
+
+        try
+        {
+            Process.Start(new ProcessStartInfo($"discord://-/invite/{DiscordInviteCode}") { UseShellExecute = true });
+        }
+        catch
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo($"https://discord.gg/{DiscordInviteCode}") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[!!] Could not open Discord: " + ex.Message);
+            }
+        }
+    }
+
+    // --------------------------------------------------------------- actions
+
+    private async void DetailInstall_Click(object sender, RoutedEventArgs e)
+    {
+        var runner = _selected;
+        if (runner == null || _taskCts != null) return;
+
+        _taskCts = new CancellationTokenSource();
+        UpdateRunState();
+        DetailInstallButton.Content = "Working…";
+
+        try
+        {
+            var ok = await _runnerService.InstallOrUpdateAsync(runner, _config, AppendLog, _taskCts.Token);
+            _configService.Save(_config);
+            AppendLog(ok ? $"[ok] {runner.Name} is ready to launch." : $"[!!] {runner.Name} is not ready.");
+        }
+        catch (OperationCanceledException)
+        {
+            AppendLog("[..] Cancelled.");
+        }
+        catch (Exception ex)
+        {
+            AppendLog("[!!] " + ex.Message);
+        }
+        finally
+        {
+            _taskCts.Dispose();
+            _taskCts = null;
+            RefreshAll();
+            if (_selected != null)
+                DetailInstallButton.Content = _runnerService.IsInstalled(_selected) ? "Update / Rebuild" : "Install";
+        }
+    }
+
+    private void DetailCancel_Click(object sender, RoutedEventArgs e)
+    {
+        _taskCts?.Cancel();
+    }
+
+    private async void DetailCheck_Click(object sender, RoutedEventArgs e)
+    {
+        var runner = _selected;
+        if (runner == null) return;
+
+        DetailCheckButton.IsEnabled = false;
+        AppendLog($"[..] {runner.Name}: checking the repository…");
+        try
+        {
+            var (message, _) = await _runnerService.CheckForUpdateAsync(runner, CancellationToken.None);
+            AppendLog($"[..] {runner.Name}: {message}");
+        }
+        catch (Exception ex)
+        {
+            AppendLog("[!!] " + ex.Message);
+        }
+        finally
+        {
+            UpdateRunState();
+        }
+    }
+
+    private void DetailLaunch_Click(object sender, RoutedEventArgs e) => LaunchSelected();
+
+    private void HomePlay_Click(object sender, RoutedEventArgs e) => LaunchSelected();
+
+    private void LaunchSelected()
+    {
+        var runner = _selected;
+        if (runner == null) return;
+
+        if (_gameProcess != null && !_gameProcess.HasExited)
+        {
+            AppendLog("[..] The game is already running.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_config.GameExe) || !File.Exists(_config.GameExe))
+        {
+            AppendLog("[!!] Choose the game executable in Settings first.");
+            ShowPage("settings");
+            return;
+        }
+
+        var exe = RunnerService.ExePath(runner);
+        if (!File.Exists(exe))
+        {
+            AppendLog($"[!!] {runner.Name} is not built yet. Click Install first.");
+            return;
+        }
+
+        var (args, env, summary) = _runnerService.BuildLaunch(runner, _config);
+        var workingDirectory = Directory.Exists(_config.GameFolder)
+            ? _config.GameFolder
+            : Path.GetDirectoryName(exe)!;
+
+        var psi = new ProcessStartInfo(exe, args)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = workingDirectory,
+        };
+
+        foreach (var (key, value) in env) psi.Environment[key] = value;
+
+        AppendLog($"> \"{exe}\" {args}");
+        if (!string.IsNullOrWhiteSpace(summary)) AppendLog("[..] " + summary);
+
+        try
+        {
+            var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
+            process.OutputDataReceived += (_, ev) => { if (ev.Data != null) AppendLog(ev.Data); };
+            process.ErrorDataReceived += (_, ev) => { if (ev.Data != null) AppendLog(ev.Data); };
+            process.Exited += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                AppendLog($"[ok] {runner.Name} closed.");
+                _gameProcess = null;
+                UpdateRunState();
+                RefreshAll();
+            }));
+
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+
+            _gameProcess = process;
+            AppendLog($"[ok] {runner.Name} started.");
+        }
+        catch (Exception ex)
+        {
+            AppendLog("[!!] Could not start the runner: " + ex.Message);
+        }
+
+        UpdateRunState();
+    }
+
+    private void DetailStop_Click(object sender, RoutedEventArgs e) => StopGame();
+    private void HomeStop_Click(object sender, RoutedEventArgs e) => StopGame();
+
+    private void StopGame()
+    {
+        var process = _gameProcess;
+        if (process == null) return;
+
+        try
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            AppendLog("[..] Game stopped.");
+        }
+        catch (Exception ex)
+        {
+            AppendLog("[!!] " + ex.Message);
+        }
+
+        _gameProcess = null;
+        UpdateRunState();
+        RefreshAll();
+    }
+
+    // -------------------------------------------------------------- settings
+
+    private void HomeChooseGame_Click(object sender, RoutedEventArgs e) => BrowseGameExe();
+
+    private void BrowseGameExe_Click(object sender, RoutedEventArgs e) => BrowseGameExe();
+
+    private void BrowseGameExe()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select the game executable",
+            Filter = "Executables (*.exe)|*.exe|All files (*.*)|*.*",
+        };
+
+        if (dialog.ShowDialog() != true) return;
+
+        _config.GameExe = dialog.FileName;
+        if (string.IsNullOrWhiteSpace(_config.GameFolder))
+            _config.GameFolder = Path.GetDirectoryName(dialog.FileName) ?? "";
+
+        _configService.Save(_config);
+        AppendLog("[..] Game exe: " + _config.GameExe);
+        RefreshAll();
+    }
+
+    private void BrowseGameFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Select the game folder" };
+        if (dialog.ShowDialog() != true) return;
+
+        _config.GameFolder = dialog.FolderName;
+        _configService.Save(_config);
+        AppendLog("[..] Game folder: " + _config.GameFolder);
+        RefreshAll();
+    }
+
+    private void OpenDataFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Paths.EnsureRoot();
+            Process.Start(new ProcessStartInfo("explorer.exe", Paths.Root) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppendLog("[!!] " + ex.Message);
+        }
+    }
+
+    private void ReloadRunners_Click(object sender, RoutedEventArgs e)
+    {
+        LoadRunners();
+        RefreshAll();
+        AppendLog("[ok] runners.json reloaded.");
+    }
+
+    // ---------------------------------------------------------- detail toggles
+
+    private void SegConsole_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected == null || sender is not Button { Tag: string mode }) return;
+        _config.ConsoleMode[_selected.Id] = mode;
+        _configService.Save(_config);
+        RefreshDetail();
+    }
+
+    private void SegGpu_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected == null || sender is not Button { Tag: string gpu }) return;
+        _config.RunnerGpu[_selected.Id] = gpu;
+        _configService.Save(_config);
+        RefreshDetail();
+    }
+
+    private void Rec_Click(object sender, RoutedEventArgs e)
+    {
+        _config.UseRecommended = !_config.UseRecommended;
+        _configService.Save(_config);
+        RefreshDetail();
+    }
+
+    // ---------------------------------------------------------- PortsWatching
+
+    private async Task LoadPortsAsync(bool force, bool silent = false)
+    {
+        if (_portsLoading) return;
+        if (_ports != null && !force) return;
+
+        _portsLoading = true;
+        if (!silent)
+        {
+            PortsRefreshButton.IsEnabled = false;
+            PortsStatusText.Text = "Loading…";
+        }
+
+        try
+        {
+            var snapshot = await _portsService.FetchAsync();
+            _ports = snapshot;
+            if (MergeTrackerRunners()) BuildRunnerCards();
+
+            var fresh = ApplyPortsSnapshot(snapshot);
+            var signature = $"{snapshot.Updated}|{snapshot.Builds.Count}|{snapshot.Ranked}";
+
+            if (signature != _portsSignature || fresh > 0)
+            {
+                _portsSignature = signature;
+                RenderPorts();
+            }
+            else
+            {
+                UpdatePortsHeader();
+                RefreshHome();
+                RenderHomePorts();
+            }
+
+            _watchFailures = 0;
+            if (!silent || fresh > 0)
+                AppendLog($"[ok] PortsWatching: {snapshot.Ranked} ranked of {snapshot.Builds.Count} builds, updated {snapshot.Updated}.");
+        }
+        catch (Exception ex)
+        {
+            PortsStatusText.Text = "Could not load the tracker";
+            _watchFailures++;
+
+            // A background check that keeps failing should not flood the console.
+            if (!silent || _watchFailures == 1)
+                AppendLog("[!!] PortsWatching: " + ex.Message);
+        }
+        finally
+        {
+            _portsLoading = false;
+            PortsRefreshButton.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Compares the feed with what was already seen and flags genuinely new builds.</summary>
+    private int ApplyPortsSnapshot(PortsSnapshot snapshot)
+    {
+        var firstLoad = _seenPorts.Count == 0;
+        var fresh = snapshot.Builds
+            .Where(b => !_seenPorts.Contains(b.Name))
+            .ToList();
+
+        var added = false;
+        foreach (var build in snapshot.Builds) added |= _seenPorts.Add(build.Name);
+
+        if (added)
+        {
+            _config.SeenPorts = _seenPorts.ToList();
+            _configService.Save(_config);
+        }
+
+        // On the very first run everything is new; treat it as the baseline instead.
+        if (firstLoad || fresh.Count == 0) return 0;
+
+        foreach (var build in fresh) _newPorts.Add(build.Name);
+        _newBadgeCount += fresh.Count;
+
+        var top = fresh.OrderByDescending(b => b.Score).First();
+        PortsNewBannerText.Text = fresh.Count == 1
+            ? $"{top.Name} just appeared" +
+              (top.Scored ? $" at {top.Score:0.0}%" : " and is still being tested") +
+              ". It is in the list below."
+            : $"{fresh.Count} new builds — the best of them is {top.Name}" +
+              (top.Scored ? $" ({top.Score:0.0}%)" : "") +
+              ". They are in the list below.";
+
+        PortsNewBanner.Visibility = Visibility.Visible;
+        UpdateNavBadge();
+
+        AppendLog($"[new] Portwatch VI: {fresh.Count} new build(s) — {string.Join(", ", fresh.Select(b => b.Name))}");
+        return fresh.Count;
+    }
+
+    private void UpdatePortsHeader()
+    {
+        var snapshot = _ports;
+        if (snapshot == null) return;
+
+        PortsUpdatedText.Text = "Updated " + snapshot.Updated;
+        PortsTotalsText.Text = $"{snapshot.Ranked} ranked · {snapshot.Builds.Count} builds · {snapshot.Testers:N0} testers";
+        PortsStatusText.Text = _config.WatchPorts
+            ? $"{snapshot.Builds.Count} builds · watching every {WatchMinutes} min"
+            : $"{snapshot.Builds.Count} builds · automatic checks off";
+    }
+
+    // -------------------------------------------------------- background watch
+
+    private void SetupWatch()
+    {
+        _watchTimer.Stop();
+        UpdateWatchUi();
+
+        if (!_config.WatchPorts)
+        {
+            UpdatePortsHeader();
+            return;
+        }
+
+        _watchTimer.Interval = TimeSpan.FromMinutes(WatchMinutes);
+        _watchTimer.Start();
+        UpdatePortsHeader();
+        AppendLog($"[..] Watching Portwatch VI every {WatchMinutes} min.");
+    }
+
+    private void WatchTick(object? sender, EventArgs e)
+    {
+        if (!_config.WatchPorts)
+        {
+            _watchTimer.Stop();
+            return;
+        }
+
+        if (_portsLoading) return;
+        _ = LoadPortsAsync(force: true, silent: true);
+    }
+
+    private void UpdateWatchUi()
+    {
+        WatchButton.Content = "Watch for new builds: " + (_config.WatchPorts ? "ON" : "OFF");
+        WatchNote.Text = _config.WatchPorts
+            ? $"Checks the tracker every {WatchMinutes} minutes while Vi Wallncher is open. New builds get a badge on the board."
+            : "Automatic checks are off. You can still refresh the board yourself.";
+    }
+
+    private void UpdateNavBadge()
+    {
+        NavPorts.Content = _newBadgeCount > 0 ? $"PortsWatching  ·  {_newBadgeCount} new" : "PortsWatching";
+    }
+
+    private void WatchToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _config.WatchPorts = !_config.WatchPorts;
+        _configService.Save(_config);
+        SetupWatch();
+        AppendLog(_config.WatchPorts
+            ? $"[..] Automatic Portwatch checks on, every {WatchMinutes} min."
+            : "[..] Automatic Portwatch checks off.");
+    }
+
+    private void PortsDismissBanner_Click(object sender, RoutedEventArgs e)
+    {
+        PortsNewBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private void RenderPorts()
+    {
+        var snapshot = _ports;
+        if (snapshot == null) return;
+
+        UpdatePortsHeader();
+
+        _portRows.Clear();
+        _portBars.Clear();
+        PortsList.Children.Clear();
+
+        foreach (var build in snapshot.Builds)
+        {
+            var (row, bar) = CreatePortRow(build);
+            _portRows[build.Name] = row;
+            _portBars[build.Name] = bar;
+            PortsList.Children.Add(row);
+        }
+
+        var pick = snapshot.Builds.FirstOrDefault(b =>
+                       !string.IsNullOrWhiteSpace(_config.PickedPort) &&
+                       string.Equals(b.Name, _config.PickedPort, StringComparison.OrdinalIgnoreCase))
+                   ?? snapshot.Builds.FirstOrDefault();
+
+        SelectPort(pick, animate: false);
+        RefreshHome();
+        RenderHomePorts();
+    }
+
+    // ----------------------------------------------------------- home picker
+
+    private void RenderHomePorts()
+    {
+        HomePortList.Children.Clear();
+
+        var snapshot = _ports;
+        if (snapshot == null || snapshot.Builds.Count == 0)
+        {
+            HomePortList.Children.Add(new TextBlock
+            {
+                Text = "Waiting for the Portwatch VI feed…",
+                FontSize = 11.5,
+                Foreground = MutedBrush2,
+                Margin = new Thickness(2, 6, 0, 6),
+            });
+            HomePortsUpdated.Text = "not loaded";
+            HomePortChoice.Text = "No port picked yet.";
+            HomePortRepo.Text = "";
+            HomePortRepoButton.IsEnabled = false;
+            return;
+        }
+
+        HomePortsUpdated.Text = "Updated " + snapshot.Updated;
+
+        foreach (var build in snapshot.Builds)
+            HomePortList.Children.Add(CreateHomePortRow(build));
+
+        var picked = FindPickedPort();
+
+        HomePortChoice.Text = picked == null
+            ? "No port picked yet — click one above."
+            : $"Your port: {picked.Name}" + (picked.Scored ? $" · {picked.Score:0.0}%" : " · under test");
+        HomePortRepo.Text = picked == null || string.IsNullOrWhiteSpace(picked.Repo)
+            ? ""
+            : "github.com/" + picked.Repo.Trim('/');
+        HomePortRepoButton.IsEnabled = picked != null && !string.IsNullOrWhiteSpace(picked.Repo);
+    }
+
+    private PortBuild? FindPickedPort() => _ports?.Builds.FirstOrDefault(b =>
+        !string.IsNullOrWhiteSpace(_config.PickedPort) &&
+        string.Equals(b.Name, _config.PickedPort, StringComparison.OrdinalIgnoreCase));
+
+    private Border CreateHomePortRow(PortBuild build)
+    {
+        var picked = string.Equals(build.Name, _config.PickedPort, StringComparison.OrdinalIgnoreCase);
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
+
+        var bar = new Border
+        {
+            Width = 3,
+            Height = 18,
+            CornerRadius = new CornerRadius(2),
+            Background = AccentBrush2,
+            Opacity = picked ? 1 : 0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(bar, 0);
+        grid.Children.Add(bar);
+
+        var rank = new TextBlock
+        {
+            Text = build.Scored ? build.Rank.ToString() : "–",
+            FontSize = 11.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = build.Scored && build.Rank == 1 ? GoodBrush2 : MutedBrush2,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(rank, 1);
+        grid.Children.Add(rank);
+
+        var nameRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        nameRow.Children.Add(new TextBlock
+        {
+            Text = build.Name,
+            FontSize = 12.5,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        if (build.Scored && build.Rank == 1)
+            nameRow.Children.Add(MiniBadge("best", new SolidColorBrush(Color.FromRgb(0x0E, 0x3A, 0x2E)), GoodBrush2));
+        if (picked)
+            nameRow.Children.Add(MiniBadge("your pick", PickPillBrush, Brushes.White));
+        Grid.SetColumn(nameRow, 2);
+        grid.Children.Add(nameRow);
+
+        var score = new TextBlock
+        {
+            Text = build.Scored ? build.Score.ToString("0.0") + "%" : "testing",
+            FontSize = 11.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = build.Scored ? Brushes.White : MutedBrush2,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 0, 10, 0),
+        };
+        Grid.SetColumn(score, 3);
+        grid.Children.Add(score);
+
+        var row = new Border
+        {
+            Background = picked ? CardSelectedBrush : Brushes.Transparent,
+            BorderBrush = OutlineBrush,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            CornerRadius = new CornerRadius(7),
+            Padding = new Thickness(8, 6, 2, 6),
+            Margin = new Thickness(0, 1, 0, 1),
+            Cursor = Cursors.Hand,
+            Child = grid,
+        };
+
+        AttachHover(row, 3, 0);
+        row.MouseLeftButtonUp += (_, _) => ApplyPick(build);
+        return row;
+    }
+
+    private void ApplyPick(PortBuild build)
+    {
+        if (string.Equals(_config.PickedPort, build.Name, StringComparison.OrdinalIgnoreCase)) return;
+
+        _config.PickedPort = build.Name;
+        _configService.Save(_config);
+
+        AppendLog("[ok] Your port: " + build.Name +
+                  (build.Scored ? $" ({build.Score:0.0}% on the board)" : " (still being tested)"));
+
+        RenderPorts();
+    }
+
+    private void HomePortsRefresh_Click(object sender, RoutedEventArgs e) => _ = LoadPortsAsync(force: true);
+
+    private void HomePortOpenRepo_Click(object sender, RoutedEventArgs e) => OpenRepo(FindPickedPort());
+
+    private (Border Row, Border Bar) CreatePortRow(PortBuild build)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(94) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+
+        var bar = new Border
+        {
+            Width = 3,
+            Height = 20,
+            CornerRadius = new CornerRadius(2),
+            Background = AccentBrush2,
+            Opacity = 0,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(bar, 0);
+        grid.Children.Add(bar);
+
+        var rank = new TextBlock
+        {
+            Text = build.Scored ? build.Rank.ToString() : "–",
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = build.Scored && build.Rank == 1 ? GoodBrush2 : MutedBrush2,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(rank, 1);
+        grid.Children.Add(rank);
+
+        var namePanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        var nameRow = new StackPanel { Orientation = Orientation.Horizontal };
+        nameRow.Children.Add(new TextBlock
+        {
+            Text = build.Name,
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+
+        if (build.Scored && build.Rank == 1)
+            nameRow.Children.Add(MiniBadge("best", new SolidColorBrush(Color.FromRgb(0x0E, 0x3A, 0x2E)), GoodBrush2));
+
+        var picked = !string.IsNullOrWhiteSpace(_config.PickedPort) &&
+                     string.Equals(build.Name, _config.PickedPort, StringComparison.OrdinalIgnoreCase);
+        if (picked)
+            nameRow.Children.Add(MiniBadge("your pick", PickPillBrush, Brushes.White));
+
+        if (_newPorts.Contains(build.Name))
+            nameRow.Children.Add(MiniBadge("new", new SolidColorBrush(Color.FromRgb(0x0E, 0x2F, 0x3A)), CyanBrush2));
+
+        namePanel.Children.Add(nameRow);
+        namePanel.Children.Add(new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(build.Repo) ? "repository undisclosed" : build.Repo,
+            FontSize = 10.5,
+            Foreground = MutedBrush2,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 2, 0, 0),
+        });
+        Grid.SetColumn(namePanel, 2);
+        grid.Children.Add(namePanel);
+
+        var score = new TextBlock
+        {
+            Text = build.Scored ? build.Score.ToString("0.0") + "%" : "testing",
+            FontSize = 12.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = build.Scored ? Brushes.White : MutedBrush2,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(score, 3);
+        grid.Children.Add(score);
+
+        var milestone = new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(build.Reached)
+                ? "—"
+                : char.ToUpperInvariant(build.Reached[0]) + build.Reached[1..],
+            FontSize = 11.5,
+            Foreground = MutedBrush2,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        Grid.SetColumn(milestone, 4);
+        grid.Children.Add(milestone);
+
+        var testers = new TextBlock
+        {
+            Text = build.Testers == 1 ? "1 tester" : $"{build.Testers} testers",
+            FontSize = 11.5,
+            Foreground = MutedBrush2,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        Grid.SetColumn(testers, 5);
+        grid.Children.Add(testers);
+
+        var fps = new TextBlock
+        {
+            Text = build.Fps > 0 ? build.Fps.ToString("0.0") + " fps" : "—",
+            FontSize = 11.5,
+            Foreground = MutedBrush2,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 0, 10, 0),
+        };
+        Grid.SetColumn(fps, 6);
+        grid.Children.Add(fps);
+
+        var row = new Border
+        {
+            Background = Brushes.Transparent,
+            BorderBrush = OutlineBrush,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(8, 9, 4, 9),
+            Margin = new Thickness(0, 1, 0, 1),
+            Cursor = Cursors.Hand,
+            Child = grid,
+        };
+
+        AttachHover(row, 4, 0);
+        row.MouseLeftButtonUp += (_, _) => SelectPort(build, animate: true);
+        return (row, bar);
+    }
+
+    private static Border MiniBadge(string label, Brush background, Brush foreground) => new()
+    {
+        Background = background,
+        CornerRadius = new CornerRadius(999),
+        Padding = new Thickness(7, 2, 7, 2),
+        Margin = new Thickness(8, 0, 0, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock { Text = label, FontSize = 10, Foreground = foreground },
+    };
+
+    private void SelectPort(PortBuild? build, bool animate)
+    {
+        _selectedPort = build;
+
+        foreach (var (name, row) in _portRows)
+        {
+            var on = build != null && name == build.Name;
+            row.Background = on ? CardSelectedBrush : Brushes.Transparent;
+            row.BorderBrush = on ? AccentBrush2 : OutlineBrush;
+            if (_portBars.TryGetValue(name, out var bar)) bar.Opacity = on ? 1 : 0;
+        }
+
+        if (build == null)
+        {
+            PortDetailName.Text = "—";
+            PortDetailScore.Text = "—";
+            PortDetailRank.Text = "";
+            PortDetailRepo.Text = "";
+            PortDetailStatus.Text = "No builds loaded yet.";
+            PortStatReached.Text = PortStatTesters.Text = PortStatReports.Text = PortStatFps.Text = "—";
+            SetPill(PortDetailPill, PortDetailScore, "—", PillIdleBrush, MutedBrush2);
+            PortPickButton.IsEnabled = false;
+            PortRepoButton.IsEnabled = false;
+            PortCopyButton.IsEnabled = false;
+            return;
+        }
+
+        var picked = !string.IsNullOrWhiteSpace(_config.PickedPort) &&
+                     string.Equals(build.Name, _config.PickedPort, StringComparison.OrdinalIgnoreCase);
+        var best = build.Scored && build.Rank == 1;
+
+        PortDetailName.Text = build.Name;
+        SetPill(PortDetailPill, PortDetailScore,
+            build.Scored ? build.Score.ToString("0.0") + "%" : "unranked",
+            best ? new SolidColorBrush(Color.FromRgb(0x0E, 0x3A, 0x2E)) : picked ? PickPillBrush : PillIdleBrush,
+            best ? GoodBrush2 : picked ? Brushes.White : MutedBrush2);
+
+        PortDetailRank.Text = build.Scored ? $"#{build.Rank} on the board" : "still being tested";
+        PortDetailRepo.Text = string.IsNullOrWhiteSpace(build.Repo)
+            ? "repository undisclosed"
+            : "github.com/" + build.Repo.Trim('/');
+        PortDetailStatus.Text = string.IsNullOrWhiteSpace(build.Status)
+            ? ""
+            : char.ToUpperInvariant(build.Status[0]) + build.Status[1..];
+
+        PortStatReached.Text = string.IsNullOrWhiteSpace(build.Reached)
+            ? "—"
+            : char.ToUpperInvariant(build.Reached[0]) + build.Reached[1..];
+        PortStatTesters.Text = build.Testers.ToString("N0");
+        PortStatReports.Text = build.Reports.ToString("N0");
+        PortStatFps.Text = build.Fps > 0 ? build.Fps.ToString("0.0") : "—";
+
+        PortPickButton.Content = picked ? "Your pick ✓" : "Set as my pick";
+        PortPickButton.IsEnabled = !picked;
+        PortRepoButton.IsEnabled = !string.IsNullOrWhiteSpace(build.Repo);
+        PortCopyButton.IsEnabled = !string.IsNullOrWhiteSpace(build.Repo);
+
+        if (animate) AnimateIn(PortDetailPanel, 10);
+    }
+
+    private void PortPick_Click(object sender, RoutedEventArgs e)
+    {
+        var build = _selectedPort;
+        if (build == null) return;
+        ApplyPick(build);
+    }
+
+    private void PortOpenRepo_Click(object sender, RoutedEventArgs e) => OpenRepo(_selectedPort);
+
+    private void OpenRepo(PortBuild? build)
+    {
+        var repo = build?.Repo.Trim().Trim('/') ?? "";
+        if (string.IsNullOrWhiteSpace(repo)) return;
+
+        var url = repo.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? repo
+            : "https://github.com/" + repo;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppendLog("[!!] " + ex.Message);
+        }
+    }
+
+    private void PortCopyRepo_Click(object sender, RoutedEventArgs e)
+    {
+        var repo = _selectedPort?.Repo.Trim().Trim('/') ?? "";
+        if (string.IsNullOrWhiteSpace(repo)) return;
+
+        var url = repo.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? repo
+            : "https://github.com/" + repo;
+
+        try
+        {
+            Clipboard.SetText(url);
+            AppendLog("[..] Copied " + url);
+        }
+        catch (Exception ex)
+        {
+            AppendLog("[!!] Clipboard: " + ex.Message);
+        }
+    }
+
+    private void PortsRefresh_Click(object sender, RoutedEventArgs e) => _ = LoadPortsAsync(force: true);
+
+    private void PortsOpen_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://portwatch-vi.xyz/") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppendLog("[!!] " + ex.Message);
+        }
+    }
+
+    // ------------------------------------------------------------------ log
+
+    private void AppendLog(string line)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() => AppendLog(line)));
+            return;
+        }
+
+        if (LogBox.Text.Length > 250_000) LogBox.Clear();
+
+        _logHistory.AppendLine(line);
+        LogBox.AppendText(line + Environment.NewLine);
+        LogBox.ScrollToEnd();
+        AppLog.Write(line);
+    }
+
+    private void LogClear_Click(object sender, RoutedEventArgs e)
+    {
+        LogBox.Clear();
+        _logHistory.Clear();
+    }
+
+    private void LogCopy_Click(object sender, RoutedEventArgs e)
+    {
+        try { Clipboard.SetText(LogBox.Text); }
+        catch { /* clipboard busy */ }
+    }
+}

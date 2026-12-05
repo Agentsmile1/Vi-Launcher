@@ -1,0 +1,9 @@
+# Build output
+bin/
+obj/
+publish/
+dist/
+
+# Built launchers (ship these via GitHub Releases, not in Git)
+americas/AmericasLauncher.exe
+*.exe

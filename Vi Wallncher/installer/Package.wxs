@@ -1,0 +1,73 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Vi Wallncher"
+           Manufacturer="Vi Wallncher"
+           Version="0.3.2"
+           UpgradeCode="8F3C2B71-5D64-4A9E-9C1B-2E7A4D6F8B03"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <SummaryInformation Description="Vi Wallncher - Xbox Series X|S compatibility launcher"
+                        Manufacturer="Vi Wallncher"/>
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Vi Wallncher is already installed."/>
+    <MediaTemplate EmbedCab="yes"/>
+
+    <Icon Id="AppIcon" SourceFile="Assets\app.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="AppIcon"/>
+    <Property Id="ARPNOMODIFY" Value="1"/>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Vi Wallncher">
+        <Directory Id="DataFolder" Name="Data"/>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppProgramsFolder" Name="Vi Wallncher"/>
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder"/>
+
+    <Feature Id="Main" Title="Vi Wallncher" Level="1">
+      <ComponentRef Id="MainExecutable"/>
+      <ComponentRef Id="RunnersJson"/>
+      <ComponentRef Id="StartMenuShortcut"/>
+      <ComponentRef Id="DesktopShortcut"/>
+    </Feature>
+
+    <Component Id="MainExecutable" Directory="INSTALLFOLDER"
+               Guid="1C4E7A90-3B52-4D18-8F6A-7E2D5B9C1A41">
+      <File Id="ViWallncherExe" Source="publish\ViWallncher.exe" KeyPath="yes"/>
+    </Component>
+
+    <Component Id="RunnersJson" Directory="DataFolder"
+               Guid="2D5F8B01-4C63-4E29-9A7B-8F3E6C0D2B52">
+      <File Id="RunnersJsonFile" Source="publish\Data\runners.json" KeyPath="yes"/>
+    </Component>
+
+    <Component Id="StartMenuShortcut" Directory="AppProgramsFolder"
+               Guid="3E6A9C12-5D74-4F3A-8B1C-9A4F7D1E3C63">
+      <Shortcut Id="StartMenuShortcut"
+                Name="Vi Wallncher"
+                Description="Xbox Series X|S compatibility launcher"
+                Target="[INSTALLFOLDER]ViWallncher.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="AppIcon"/>
+      <RemoveFolder Id="RemoveAppProgramsFolder" Directory="AppProgramsFolder" On="uninstall"/>
+      <RegistryValue Root="HKCU" Key="Software\Vi Wallncher" Name="StartMenuShortcut"
+                     Type="integer" Value="1" KeyPath="yes"/>
+    </Component>
+
+    <Component Id="DesktopShortcut" Directory="DesktopFolder"
+               Guid="4F7B0D23-6E85-4A4B-9C2D-0B5A8E2F4D74">
+      <Shortcut Id="DesktopShortcut"
+                Name="Vi Wallncher"
+                Description="Xbox Series X|S compatibility launcher"
+                Target="[INSTALLFOLDER]ViWallncher.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="AppIcon"/>
+      <RegistryValue Root="HKCU" Key="Software\Vi Wallncher" Name="DesktopShortcut"
+                     Type="integer" Value="1" KeyPath="yes"/>
+    </Component>
+  </Package>
+</Wix>

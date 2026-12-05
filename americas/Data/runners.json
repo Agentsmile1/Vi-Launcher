@@ -1,0 +1,403 @@
+[
+  {
+    "id": "custom",
+    "name": "Custom Runner 1",
+    "gitUrl": "",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      {
+        "name": "Rust (rustup)",
+        "wingetId": "Rustlang.Rustup",
+        "check": "command:rustup"
+      }
+    ],
+    "buildCommands": [
+      "rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal",
+      "cargo +stable-x86_64-pc-windows-msvc build --release --workspace"
+    ],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Custom GitHub Repository",
+    "recommended": {}
+  },
+  {
+    "id": "custom2",
+    "name": "Custom Runner 2",
+    "gitUrl": "",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      {
+        "name": "Rust (rustup)",
+        "wingetId": "Rustlang.Rustup",
+        "check": "command:rustup"
+      }
+    ],
+    "buildCommands": [
+      "rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal",
+      "cargo +stable-x86_64-pc-windows-msvc build --release --workspace"
+    ],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Custom GitHub Repository",
+    "recommended": {}
+  },
+  {
+    "id": "custom3",
+    "name": "Custom Runner 3",
+    "gitUrl": "",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      {
+        "name": "Rust (rustup)",
+        "wingetId": "Rustlang.Rustup",
+        "check": "command:rustup"
+      }
+    ],
+    "buildCommands": [
+      "rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal",
+      "cargo +stable-x86_64-pc-windows-msvc build --release --workspace"
+    ],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Custom GitHub Repository",
+    "recommended": {}
+  },
+  {
+    "id": "xcl",
+    "name": "XCL",
+    "gitUrl": "https://github.com/xcl-dev/xcl.git",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      {
+        "name": "Rust (rustup)",
+        "wingetId": "Rustlang.Rustup",
+        "check": "command:rustup"
+      }
+    ],
+    "buildCommands": [
+      "rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal",
+      "cargo +stable-x86_64-pc-windows-msvc build --release --workspace"
+    ],
+    "exe": "target\\release\\xcl.exe",
+    "launchArgs": "run \"{gameFolder}\"",
+    "notes": "Best with Both",
+    "recommended": {
+      "both": {
+        "summary": "No special settings are recommended by this project. The Series S/X button sets XCL_DEVICE_TYPE for you.",
+        "env": []
+      }
+    }
+  },
+  {
+    "id": "nvidia",
+    "name": "Darner (Old Nvidia-VIctory)",
+    "gitUrl": "https://git.gtahub.st/TrustNo1/Darner.git",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      }
+    ],
+    "buildCommands": [],
+    "exe": "",
+    "launchArgs": "",
+    "notes": "Has its own page: Launch > Darner",
+    "recommended": {}
+  },
+  {
+    "id": "cgbj",
+    "name": "CGBJ - Victory Based",
+    "gitUrl": "https://github.com/DoubleGhosty/cool_fox.git",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      {
+        "name": "Rust (rustup)",
+        "wingetId": "Rustlang.Rustup",
+        "check": "command:rustup"
+      }
+    ],
+    "buildCommands": [
+      "rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal",
+      "cargo +stable-x86_64-pc-windows-msvc build --release --workspace"
+    ],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Best with Nvidia",
+    "recommended": {
+      "both": {
+        "summary": "The settings from the runner's own Play-VIctory.cmd (pareto residency). The author's launcher uses Series S: use the Series S/X button. Same for AMD and Nvidia.",
+        "env": [
+          {
+            "name": "VICTORY_AMBIENT_AIR",
+            "value": "1.5",
+            "desc": "Strength of the light in the air."
+          },
+          {
+            "name": "VICTORY_TEXTURE_NO_WAIT",
+            "value": "1",
+            "desc": "Textures do not stall the frame."
+          },
+          {
+            "name": "VICTORY_RELAY",
+            "value": "2",
+            "desc": "Command relay."
+          },
+          {
+            "name": "VICTORY_WIDE_BACK",
+            "value": "1",
+            "desc": "Wider write-back path."
+          },
+          {
+            "name": "VICTORY_CARD_REHASH_RUNS",
+            "value": "1",
+            "desc": "GPU-side change tracking."
+          },
+          {
+            "name": "VICTORY_JOIN_COPIES",
+            "value": "1",
+            "desc": "Merges copy commands."
+          },
+          {
+            "name": "VICTORY_INDIRECT_WINDOW",
+            "value": "1",
+            "desc": "Batches indirect draws."
+          },
+          {
+            "name": "VICTORY_RELAY_COPY",
+            "value": "1",
+            "desc": "Command relay for copies."
+          },
+          {
+            "name": "VICTORY_CARD_STEPS",
+            "value": "2",
+            "desc": "GPU-side change tracking."
+          },
+          {
+            "name": "VICTORY_INDIRECT_BATCH",
+            "value": "2",
+            "desc": "Batches indirect draws."
+          },
+          {
+            "name": "VICTORY_MAP_THREADS",
+            "value": "1",
+            "desc": "Memory-mapping thread count."
+          },
+          {
+            "name": "VICTORY_CARD_AWAKE",
+            "value": "1",
+            "desc": "GPU-side change tracking."
+          },
+          {
+            "name": "VICTORY_SHOW_AFTER",
+            "value": "1",
+            "desc": "Presents frames after their work is submitted."
+          },
+          {
+            "name": "VICTORY_AMBIENT",
+            "value": "constant:0.8",
+            "desc": "Even constant light (0.8) instead of a per-frame estimate, which washed the frame out in bright doorways."
+          },
+          {
+            "name": "VICTORY_TEXTURE_GUARD",
+            "value": "0",
+            "desc": "Texture write guard off."
+          },
+          {
+            "name": "VICTORY_THIN",
+            "value": "0",
+            "desc": "Asynchronous submission off on NVIDIA (head skin was not drawn with it)."
+          },
+          {
+            "name": "VICTORY_JOIN_PARTS",
+            "value": "0",
+            "desc": "Off on NVIDIA (repeated frames of the opening video)."
+          },
+          {
+            "name": "VICTORY_PORT_GUARD",
+            "value": "1",
+            "desc": "Renderer port: write-guard lock sharing (saves 2-5 ms per frame)."
+          },
+          {
+            "name": "VICTORY_PORT_JOURNAL",
+            "value": "1",
+            "desc": "Renderer port: journal split (saves 2-5 ms per frame)."
+          },
+          {
+            "name": "VICTORY_PORT_CONSTANTS",
+            "value": "0",
+            "desc": "Renderer port 5 stays off (can raise a C++ exception)."
+          },
+          {
+            "name": "VICTORY_PORT_CBV",
+            "value": "0",
+            "desc": "Renderer port 1 stays off (can drop road surfaces on 8 GB NVIDIA cards)."
+          },
+          {
+            "name": "VICTORY_LIBRARY_STORE_LATER",
+            "value": "1",
+            "desc": "Saves the pipeline library later (no 200 ms hitches)."
+          },
+          {
+            "name": "VICTORY_PIPELINE_WAIT_MS",
+            "value": "0",
+            "desc": "No pipeline wait (removes 500 ms frame stalls)."
+          },
+          {
+            "name": "VICTORY_UPLOAD_AHEAD",
+            "value": "1",
+            "desc": "Uploads data ahead of time."
+          },
+          {
+            "name": "VICTORY_LEVELS_ON_DEMAND",
+            "value": "1",
+            "desc": "Texture levels on demand."
+          },
+          {
+            "name": "VICTORY_CARD_BUFFERS_MIN_KB",
+            "value": "64",
+            "desc": "Smallest buffer the change tracking watches (KB)."
+          },
+          {
+            "name": "VICTORY_LOG",
+            "value": "warn",
+            "desc": "Only warnings in the log (smaller, faster log)."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "revictory",
+    "name": "ReVIctory",
+    "gitUrl": "https://github.com/ReTerryDavis/ReVIctory.git",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      {
+        "name": "Rust (rustup)",
+        "wingetId": "Rustlang.Rustup",
+        "check": "command:rustup"
+      }
+    ],
+    "buildCommands": [
+      "cargo build --locked --release -p victory"
+    ],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Best with Both"
+  },
+  {
+    "id": "leila",
+    "name": "Leila",
+    "gitUrl": "https://github.com/tshadofr/Leila.git",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      {
+        "name": "Rust (rustup)",
+        "wingetId": "Rustlang.Rustup",
+        "check": "command:rustup"
+      }
+    ],
+    "buildCommands": [],
+    "exe": "leila.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Prebuilt: Install last or Install old downloads leila.exe. Nothing is built."
+  },
+  {
+    "id": "sandbar",
+    "name": "VIctory - SandBar",
+    "gitUrl": "https://github.com/SandBar-developer/VIctory-SandBar.git",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      {
+        "name": "Rust (rustup)",
+        "wingetId": "Rustlang.Rustup",
+        "check": "command:rustup"
+      }
+    ],
+    "buildCommands": [ "cargo build --release --locked -p victory" ],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "play \"{gameExe}\"",
+    "notes": "Built from source. Launch runs victory.exe play with your game exe. Console and GPU options are not used."
+  }
+]

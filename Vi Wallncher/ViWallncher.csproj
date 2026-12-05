@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>ViWallncher</AssemblyName>
+    <RootNamespace>ViWallncher</RootNamespace>
+    <Version>0.3.2</Version>
+    <Product>Vi Wallncher</Product>
+    <AssemblyTitle>Vi Wallncher</AssemblyTitle>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.png" />
+    <Content Include="Data\runners.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Fallback used when the exe runs on its own, without a Data folder. -->
+    <EmbeddedResource Include="Data\runners.json" LogicalName="Data.runners.json" />
+  </ItemGroup>
+
+</Project>

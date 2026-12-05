@@ -1,0 +1,22 @@
+using System.IO;
+
+namespace ViWallncher.Services;
+
+public static class Paths
+{
+    public static string Root =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViWallncher");
+
+    public static string ConfigFile => Path.Combine(Root, "config.json");
+    public static string LogFile => Path.Combine(Root, "logs", "app.log");
+
+    /// <summary>runners.json shipped next to the executable.</summary>
+    public static string DataFile => Path.Combine(AppContext.BaseDirectory, "Data", "runners.json");
+
+    public static void EnsureRoot()
+    {
+        Directory.CreateDirectory(Root);
+        Directory.CreateDirectory(Path.Combine(Root, "logs"));
+        Directory.CreateDirectory(Path.Combine(Root, "sources"));
+    }
+}
