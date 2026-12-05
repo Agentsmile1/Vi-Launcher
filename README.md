@@ -1,0 +1,77 @@
+# Vi Wallncher
+
+A Windows launcher (C# / WPF, .NET 8, no third-party packages) for Xbox Series X|S GDK
+compatibility-layer runners. It checks dependencies, clones a runner's source, builds it, and launches it
+with your game — and it lists every public Portwatch VI build so any port can be tried from one window.
+
+![app icon](Vi%20Wallncher/Assets/app.png)
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `Vi%20Wallncher/` | The app: XAML views, services, `Data/runners.json`, and the WiX installer source |
+| `Vi%20Wallncher/README.md` | Full documentation — every page, the runner JSON format, build and installer steps |
+| `Vi%20Wallncher/installer/Package.wxs` | WiX 5 MSI definition (per-machine install into `C:\Program Files\Vi Wallncher`) |
+| `.gitignore` | Build output (`bin/`, `obj/`, `publish/`, `dist/`) and built `.exe`/MSI binaries |
+
+Built executables and installers are **not** stored in Git history — attach them to a
+[GitHub Release](../../releases) instead.
+
+## Requirements
+
+- Windows 10/11 x64
+- [.NET 8 SDK](https://dotnet.microsoft.com/download) to build from source (the published exe is
+  self-contained and needs no runtime)
+- `winget` for the automatic build-tool installs (Git, Visual Studio C++ Build Tools, Rust, CMake — several
+  GB, installed on first use only when a runner needs them)
+
+## Run from source
+
+```powershell
+cd "Vi Wallncher"
+dotnet run
+```
+
+## Build a single exe
+
+```powershell
+cd "Vi Wallncher"
+dotnet publish -c Release -r win-x64 --self-contained true `
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+  -p:PublishReadyToRun=true -o publish
+```
+
+The output in `publish\` needs `Data\runners.json` beside `ViWallncher.exe` (copied automatically).
+
+## Build the installer
+
+```powershell
+cd "Vi Wallncher"
+dotnet tool install --tool-path .tools wix --version 5.*     # once
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-0.3.2-x64.msi
+```
+
+The MSI installs to `C:\Program Files\Vi Wallncher`, creates all-users Start Menu and desktop shortcuts
+(so the app is findable in Windows Search for every account), and registers in Settings → Apps for
+uninstall. Bump `Version` in `installer\Package.wxs` and `ViWallncher.csproj` for a new release; the
+`UpgradeCode` stays the same so a newer MSI replaces the older install. The MSI is unsigned, so
+SmartScreen may warn on other PCs.
+
+## Features at a glance
+
+- **Home** — selected runner, build status, Play, and your picked port.
+- **Runners** — install/update (winget → clone/pull → build), check for upstream changes, launch, stop,
+  plus one entry per Portwatch build with automatic `cargo`/`cmake` build detection.
+- **PortsWatching** — the full Portwatch VI community feed (score, milestone, testers, frame rate),
+  refreshed every 5 minutes with new-build badges. Read-only: it never downloads or launches a build.
+- **Settings** — game folder/executable, Discord, data folder, runner list reload.
+- **Console** — live command and game output, also logged to `%LOCALAPPDATA%\ViWallncher\logs\app.log`.
+
+State and cloned sources live in `%LOCALAPPDATA%\ViWallncher\`.
+
+## Notes
+
+- Runners and ports are third-party projects: read their code before you build them.
+- Vi Wallncher ships no game files, keys or SDKs, and does not download game builds. Use it only with
+  content you legally own.
