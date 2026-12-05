@@ -1,4 +1,4 @@
-# Vi Wallncher
+# Vi Launcher
 
 A Windows launcher (C# / WPF, .NET 8, no third-party packages) for Xbox Series X|S GDK
 compatibility-layer runners. It checks dependencies, clones a runner's source, builds it, and launches it
