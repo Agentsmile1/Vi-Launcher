@@ -101,7 +101,7 @@
                                         Padding="8,5" Margin="0,9,0,0" Click="HomeChooseGame_Click"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="v0.4.0" FontSize="10" Foreground="{StaticResource MutedBrush}"
+                        <TextBlock Text="v1.1.0" FontSize="10" Foreground="{StaticResource MutedBrush}"
                                    Margin="4,10,0,0"/>
                     </StackPanel>
                 </Grid>
@@ -186,6 +186,12 @@
                                                                       BlurRadius="28" ShadowDepth="0" Opacity="0.45"/>
                                                 </Button.Effect>
                                             </Button>
+                                            <Button x:Name="HomeSeriesXButton" Style="{StaticResource AccentButton}"
+                                                    Content="Series X" Padding="22,11" Click="HomeSeriesX_Click"
+                                                    Visibility="Collapsed"/>
+                                            <Button x:Name="HomeSeriesSButton" Style="{StaticResource AccentButton}"
+                                                    Content="Series S" Padding="22,11" Click="HomeSeriesS_Click"
+                                                    Visibility="Collapsed" Margin="8,0,0,0"/>
                                             <Button x:Name="HomeStopButton" Style="{StaticResource DangerButton}"
                                                     Content="Stop" Padding="24,11" Click="HomeStop_Click"
                                                     Visibility="Collapsed" Margin="8,0,0,0"/>
@@ -351,12 +357,20 @@
                                                 Content="Check for updates" Margin="8,0,0,0" Click="DetailCheck_Click"/>
                                         <Button x:Name="DetailLaunchButton" Style="{StaticResource CyanButton}"
                                                 Content="Launch game" Margin="8,0,0,0" Click="DetailLaunch_Click"/>
+                                        <Button x:Name="DetailSeriesXButton" Style="{StaticResource CyanButton}"
+                                                Content="Launch · Series X" Margin="8,0,0,0"
+                                                Click="DetailSeriesX_Click" Visibility="Collapsed"/>
+                                        <Button x:Name="DetailSeriesSButton" Style="{StaticResource CyanButton}"
+                                                Content="Launch · Series S" Margin="8,0,0,0"
+                                                Click="DetailSeriesS_Click" Visibility="Collapsed"/>
                                         <Button x:Name="DetailStopButton" Style="{StaticResource DangerButton}"
                                                 Content="Stop game" Margin="8,0,0,0" Click="DetailStop_Click"
                                                 Visibility="Collapsed"/>
                                         <Button x:Name="DetailCancelButton" Style="{StaticResource GhostButton}"
                                                 Content="Cancel" Margin="8,0,0,0" Click="DetailCancel_Click"
                                                 Visibility="Collapsed"/>
+                                        <Button x:Name="DetailDeleteButton" Style="{StaticResource DangerButton}"
+                                                Content="Delete" Margin="8,0,0,0" Click="DetailDelete_Click"/>
                                     </StackPanel>
 
                                     <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,20,0,18"/>

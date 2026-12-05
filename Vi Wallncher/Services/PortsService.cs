@@ -35,7 +35,7 @@ public sealed class PortsService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViWallncher/0.4 (tracker board)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViWallncher/1.1 (tracker board)");
         return client;
     }
 

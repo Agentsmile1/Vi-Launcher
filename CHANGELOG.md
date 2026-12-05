@@ -1,0 +1,112 @@
+# Changelog
+
+All notable changes to Vi Wallncher, newest first. Versions match the installer file name
+(`ViWallncher-<version>-x64.msi`). Windows 10/11 x64 only.
+
+## 1.1.0 — in testing, not released yet
+
+The first 1.x build. It keeps the 0.4.0 installer identity (`UpgradeCode` unchanged), so it upgrades an
+existing 0.4.0 or older install in place.
+
+### Added
+
+- **Delete button for a runner.** The runner detail card can remove the installed copy in
+  `%LOCALAPPDATA%\ViWallncher\sources\<id>`. It asks for confirmation first, clears read-only files left by
+  Git checkouts or unzipped releases, forgets the recorded version, and refreshes the card to "not installed".
+  It is disabled while an install/update or the game is running. The card stays in the list, so the runner can
+  be installed again at any time.
+- **Series X and Series S launch buttons for CNF.** A runner whose package ships `bin\launch.ps1` (CNF/larp)
+  gets two launch buttons instead of one Play/Launch, both on Home and in the runner detail: **Series X** runs
+  the script as-is, **Series S** adds `-SeriesS`. They install the runner first when it is missing, and Stop
+  kills the whole process tree (PowerShell, `larp.exe` and the game).
+- **Package log on failure.** When a package launcher exits with a non-zero code, the console shows the end of
+  the package's own `logs\play.log`, so a failed start is visible without opening the folder.
+
+### Changed
+
+- **CNF is the default runner.** A fresh launcher selects CNF (`gamingwithhomie/larp` from the Portwatch feed)
+  as soon as the board loads it. A runner you picked yourself still wins on later starts. The provisional first
+  runner shown while the feed is still loading is no longer saved, which is what previously made ReVIctory
+  stick instead of CNF.
+- **Play starts a package through its own script.** When `launch.ps1` sits next to a runner's executable, the
+  launcher runs it in the package folder instead of starting the bare executable, and keeps the package's
+  `game-dir.txt` in step with the game folder set in the launcher.
+- **Version 1.1.0** in the window, console banner, assembly, MSI and both HTTP user agents.
+
+### Fixed
+
+- **CNF/larp was launched without its setup.** Starting `larp.exe` directly skipped `game-dir.txt`, the
+  `LARP_DATA_DIR` / `LARP_CACHE_DIR` / `LARP_DLSS_PATH` / `LARP_FSR_PATH` variables, `--execute` and the
+  console switch, so the package could not run the way its README describes. The launcher now uses the
+  package's own launch path.
+- **Failures during installs and launches could go unlogged.** Process-exit handlers are guarded, command
+  failures are reported instead of escaping, background task faults are written to the log, and the window no
+  longer depends on a clean `ExitCode` read to finish its bookkeeping.
+- **No trace of a session end.** The log records when the window closes normally, which tells a clean exit
+  apart from a crash; launch lines name the exact executable and arguments used.
+
+### Install
+
+1. Download `ViWallncher-1.1.0-x64.msi` from the release (for a test build it is in `Vi Wallncher\dist\`).
+2. Double-click it, or run `msiexec /i ViWallncher-1.1.0-x64.msi` from a terminal; Windows asks for elevation.
+3. It installs for all users in `C:\Program Files\Vi Wallncher` and adds Start Menu and desktop shortcuts,
+   so Windows Search finds it, plus an entry in Settings → Apps for uninstall.
+4. The app is self-contained — no .NET runtime or SDK is needed on the PC. The MSI is unsigned, so SmartScreen
+   may warn; choose **More info → Run anyway**.
+5. Settings and runner files live in `%LOCALAPPDATA%\ViWallncher\` and are kept across upgrades and uninstalls.
+   Delete that folder to start completely clean.
+
+## 0.4.0 — 2026-12-05
+
+### Added
+
+- **Install from GitHub releases.** Install/Update asks the GitHub API for the newest non-draft release and
+  picks a usable Windows asset: `.zip` or `.exe`, skipping checksums, symbols, `.pdb`, source and debug
+  archives, installers, and Linux/macOS assets. It streams the download to a temp folder, unpacks into a
+  staging folder, finds the executable, copies the result into `sources\<id>` and records the tag and
+  relative exe path in a `.vi-release` marker. Those runners need no Git, Rust or C++ toolchain.
+- **Real release updates.** Check for updates compares the installed release tag with the newest release and
+  reports either "Up to date (release …)" or "Update available: GitHub release …". A failed release update
+  keeps the working installed release instead of breaking it.
+- **Play installs and runs.** Play installs the selected runner first when it is missing, opens the game-exe
+  picker when none is set, and logs the exit code when the runner closes.
+
+### Changed
+
+- **Full source fallback.** Repositories without a usable release are cloned in full (no shallow copy, so the
+  build has the files it needs) and built with the existing recipe. A checkout that never produced an
+  executable is replaced by the release instead of retrying the same failing build forever.
+- **Faster console and UI.** Console output is buffered and painted in one pass instead of one layout pass per
+  line, the log file stays open instead of being reopened (with folder checks) for every line, executable
+  lookups are cached for 20 seconds, and idle animations are capped at 30 fps.
+
+## 0.3.3 — 2026-12-05
+
+- Rebuilt the app icon from a high-resolution render: a new multi-size `.ico` (16–256 px, 32-bit) replaces the
+  upscaled screenshot, so the palms and play glyph are sharp in the taskbar, Start Menu and exe.
+- Removed the stale `americas` duplicate from the repository and added a root README describing the layout,
+  requirements, build and installer steps.
+- Published as `ViWallncher-0.3.3-x64.msi`; the `UpgradeCode` and per-machine install location were unchanged.
+
+## Before 0.3.3 — initial builds
+
+The features the launcher shipped with, present in the 0.3.3 source:
+
+- **Home** — selected runner, build status, one big Play button, chosen game exe/folder and the picked port.
+- **Runners** — one card per entry in `Data\runners.json`: install/update (winget dependencies → `git clone` /
+  `git pull --ff-only` → build), check for upstream changes, launch, stop. Every Portwatch VI build is listed
+  as its own runner too, with automatic `cargo build --release --workspace` or CMake detection and the newest
+  built exe used as the launch target.
+- **Per-runner options** — console mode (Series X / Series S / Off) and graphics-card profile
+  (AMD / Nvidia / Off) when the runner definition supplies the switches or recommended settings.
+- **PortsWatching** — the public Portwatch VI community feed (`portwatch-vi.xyz/data/community.json`): every
+  build, ranked ones with score, milestone, testers and frame rate, the rest as "testing"; inspect a build,
+  set it as your pick, open or copy its repository, and automatic 5-minute checks with new-build badges and a
+  sidebar counter. Read-only — that page never downloads or launches anything.
+- **Settings** — game folder and executable, Discord invite, launcher data folder, runner-list reload.
+- **Console** — live command and game output, duplicated to `%LOCALAPPDATA%\ViWallncher\logs\app.log`.
+- **WPF shell** — custom title bar, fade/slide page transitions, hover glides, self-contained single-exe
+  publish, and the per-machine WiX MSI with Start Menu, desktop shortcut and Settings → Apps uninstall entry.
+
+Versioning note: the app went 0.x through 0.4.0 and jumps to 1.1.0 because this build bundles the
+package-launcher support, runner management and reliability work rather than a single small fix.

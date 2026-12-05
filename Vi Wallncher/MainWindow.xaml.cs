@@ -68,7 +68,7 @@ public partial class MainWindow : Window
         _seenPorts = new HashSet<string>(_config.SeenPorts ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
         _watchTimer.Tick += WatchTick;
 
-        AppendLog("Vi Wallncher 0.4.0");
+        AppendLog("Vi Wallncher 1.1.0");
         LoadRunners();
 
         ShowPage("home");
@@ -261,9 +261,23 @@ public partial class MainWindow : Window
             ? $"{_baseRunners.Count} runners you set up, plus {trackerCount} Portwatch ports. Any of them builds from source on your PC."
             : "Built from source on your PC.";
 
-        var selectable = _runners.FirstOrDefault(r => r.Id == _config.SelectedRunnerId) ?? _runners.FirstOrDefault();
-        SelectRunner(selectable, persist: false);
+        // CNF is the default pick; a saved choice always wins. Before the Portwatch feed arrives CNF is
+        // not in the list yet, so that provisional first runner is not saved and CNF takes over when it lands.
+        var saved = _config.SelectedRunnerId;
+        var selectable = (!string.IsNullOrWhiteSpace(saved)
+                             ? _runners.FirstOrDefault(r => r.Id == saved)
+                             : null)
+                         ?? DefaultRunner();
+        SelectRunner(selectable, persist: IsCnfRunner(selectable));
     }
+
+    private RunnerProfile? DefaultRunner() =>
+        _runners.FirstOrDefault(IsCnfRunner) ?? _runners.FirstOrDefault();
+
+    private static bool IsCnfRunner(RunnerProfile? runner) =>
+        runner != null &&
+        (runner.Id.Equals("port-gamingwithhomie-larp", StringComparison.OrdinalIgnoreCase) ||
+         runner.Name.Contains("CNF", StringComparison.OrdinalIgnoreCase));
 
     private static TextBlock RunnerSectionHeader(string text) => new()
     {
@@ -362,10 +376,10 @@ public partial class MainWindow : Window
     {
         _selected = runner;
 
-        if (runner != null)
+        if (runner != null && persist)
         {
             _config.SelectedRunnerId = runner.Id;
-            if (persist) _configService.Save(_config);
+            _configService.Save(_config);
         }
 
         foreach (var (id, card) in _cards)
@@ -413,6 +427,7 @@ public partial class MainWindow : Window
             DetailNotes.Text = "Add entries to Data\\runners.json next to the executable.";
             DetailInstallButton.IsEnabled = false;
             DetailCheckButton.IsEnabled = false;
+            DetailDeleteButton.IsEnabled = false;
             SetPill(DetailStatusPill, DetailStatusText, "not installed", PillIdleBrush, MutedBrush2);
             return;
         }
@@ -439,6 +454,8 @@ public partial class MainWindow : Window
         DetailInstallButton.Content = installed ? "Update / Rebuild" : "Install";
         DetailInstallButton.IsEnabled = _taskCts == null;
         DetailCheckButton.IsEnabled = _taskCts == null && installed;
+        DetailDeleteButton.IsEnabled = _taskCts == null && installed &&
+                                       !(_gameProcess != null && !_gameProcess.HasExited);
 
         var hasConsole = runner.ConsoleArgs != null;
         SegConsoleX.IsEnabled = hasConsole;
@@ -539,14 +556,22 @@ public partial class MainWindow : Window
         var running = _gameProcess != null && !_gameProcess.HasExited;
         var busy = _taskCts != null;
 
-        DetailLaunchButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+        // A package runner (CNF) ships a Series X and a Series S script, so it gets one button each
+        // instead of the single Launch button that follows the console-mode setting.
+        var package = _selected != null && RunnerService.HasPackageLaunch(_selected);
+        DetailLaunchButton.Visibility = running || package ? Visibility.Collapsed : Visibility.Visible;
+        DetailSeriesXButton.Visibility = !running && package ? Visibility.Visible : Visibility.Collapsed;
+        DetailSeriesSButton.Visibility = !running && package ? Visibility.Visible : Visibility.Collapsed;
         DetailStopButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
-        HomePlayButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+        HomePlayButton.Visibility = running || package ? Visibility.Collapsed : Visibility.Visible;
+        HomeSeriesXButton.Visibility = !running && package ? Visibility.Visible : Visibility.Collapsed;
+        HomeSeriesSButton.Visibility = !running && package ? Visibility.Visible : Visibility.Collapsed;
         HomeStopButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
 
         DetailCancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         DetailInstallButton.IsEnabled = !busy;
         DetailCheckButton.IsEnabled = !busy && _selected != null && _runnerService.IsInstalled(_selected);
+        DetailDeleteButton.IsEnabled = !busy && !running && _selected != null && _runnerService.IsInstalled(_selected);
     }
 
     private static void SetPill(Border pill, TextBlock text, string label, Brush background, Brush foreground)
@@ -625,6 +650,7 @@ public partial class MainWindow : Window
         _watchTimer.Stop();
         _configService.Save(_config);
         _taskCts?.Cancel();
+        AppLog.Write("[..] Vi Wallncher closed.");
         base.OnClosing(e);
     }
 
@@ -734,13 +760,21 @@ public partial class MainWindow : Window
 
     private void DetailLaunch_Click(object sender, RoutedEventArgs e) => LaunchSelected();
 
+    private void DetailSeriesX_Click(object sender, RoutedEventArgs e) => LaunchSelected("x");
+
+    private void DetailSeriesS_Click(object sender, RoutedEventArgs e) => LaunchSelected("s");
+
     private void HomePlay_Click(object sender, RoutedEventArgs e) => LaunchSelected();
 
-    private async void LaunchSelected()
+    private void HomeSeriesX_Click(object sender, RoutedEventArgs e) => LaunchSelected("x");
+
+    private void HomeSeriesS_Click(object sender, RoutedEventArgs e) => LaunchSelected("s");
+
+    private async void LaunchSelected(string? console = null)
     {
         try
         {
-            await LaunchSelectedAsync();
+            await LaunchSelectedAsync(console);
         }
         catch (Exception ex)
         {
@@ -748,7 +782,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task LaunchSelectedAsync()
+    private async Task LaunchSelectedAsync(string? console = null)
     {
         var runner = _selected;
         if (runner == null) return;
@@ -784,22 +818,46 @@ public partial class MainWindow : Window
         }
 
         var (args, env, summary) = _runnerService.BuildLaunch(runner, _config);
-        var workingDirectory = Directory.Exists(_config.GameFolder)
-            ? _config.GameFolder
-            : Path.GetDirectoryName(exe)!;
+        var package = RunnerService.FindPackageLaunch(runner, _config, console);
+        var exeDir = Path.GetDirectoryName(exe) ?? Paths.Root;
 
-        var psi = new ProcessStartInfo(exe, args)
+        ProcessStartInfo psi;
+        string workingDirectory;
+
+        if (package != null)
         {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = workingDirectory,
-        };
+            // CNF-style ports need their own launcher: it writes game-dir.txt, points the runner at
+            // its data and cache folders, and passes the game path and --execute. A hidden console is
+            // given to it, because the script starts the game with Start-Process -NoNewWindow.
+            workingDirectory = package.WorkingDirectory;
+            psi = new ProcessStartInfo(package.FileName, package.Arguments)
+            {
+                UseShellExecute = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                WorkingDirectory = workingDirectory,
+            };
 
-        foreach (var (key, value) in env) psi.Environment[key] = value;
+            AppendLog($"> \"{package.FileName}\" {package.Arguments}");
+            summary = string.IsNullOrWhiteSpace(summary)
+                ? package.Description
+                : summary + " " + package.Description;
+        }
+        else
+        {
+            workingDirectory = Directory.Exists(_config.GameFolder) ? _config.GameFolder : exeDir;
+            psi = new ProcessStartInfo(exe, args)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = workingDirectory,
+            };
 
-        AppendLog($"> \"{exe}\" {args}");
+            foreach (var (key, value) in env) psi.Environment[key] = value;
+            AppendLog($"> \"{exe}\" {args}");
+        }
+
         if (!string.IsNullOrWhiteSpace(summary)) AppendLog("[..] " + summary);
 
         try
@@ -809,16 +867,28 @@ public partial class MainWindow : Window
             process.ErrorDataReceived += (_, ev) => { if (ev.Data != null) AppendLog(ev.Data); };
             process.Exited += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
             {
-                var exitCode = -1;
-                try { exitCode = process.ExitCode; }
-                catch { /* already disposed */ }
+                if (Dispatcher.HasShutdownStarted) return;
 
-                AppendLog(exitCode == 0
-                    ? $"[ok] {runner.Name} closed."
-                    : $"[!!] {runner.Name} exited with code {exitCode}.");
-                _gameProcess = null;
-                UpdateRunState();
-                RefreshAll();
+                try
+                {
+                    var exitCode = -1;
+                    try { exitCode = process.ExitCode; }
+                    catch { /* already disposed */ }
+
+                    AppendLog(exitCode == 0
+                        ? $"[ok] {runner.Name} closed."
+                        : $"[!!] {runner.Name} exited with code {exitCode}.");
+
+                    if (exitCode != 0 && package != null) AppendPackageLogTail(package.WorkingDirectory);
+
+                    _gameProcess = null;
+                    UpdateRunState();
+                    RefreshAll();
+                }
+                catch (Exception ex)
+                {
+                    AppendLog("[!!] " + ex.Message);
+                }
             }));
 
             process.Start();
@@ -838,6 +908,68 @@ public partial class MainWindow : Window
 
     private void DetailStop_Click(object sender, RoutedEventArgs e) => StopGame();
     private void HomeStop_Click(object sender, RoutedEventArgs e) => StopGame();
+
+    /// <summary>Removes the selected runner's installed files; the card stays for a fresh install.</summary>
+    private void DetailDelete_Click(object sender, RoutedEventArgs e)
+    {
+        var runner = _selected;
+        if (runner == null || _taskCts != null) return;
+
+        if (_gameProcess != null && !_gameProcess.HasExited)
+        {
+            AppendLog("[..] Stop the game before deleting its runner.");
+            return;
+        }
+
+        var dir = RunnerService.SourceDir(runner);
+        if (!Directory.Exists(dir))
+        {
+            AppendLog($"[..] {runner.Name} has nothing installed to delete.");
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            $"Delete {runner.Name}?\n\nThis removes the installed files:\n{dir}\n\nYou can install the runner again at any time.",
+            "Delete runner", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        try
+        {
+            RunnerService.DeleteSource(runner);
+            _config.InstalledVersions.Remove(runner.Id);
+            _configService.Save(_config);
+            AppendLog($"[ok] Deleted {runner.Name}.");
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[!!] Could not delete {runner.Name}: {ex.Message}");
+        }
+
+        RefreshAll();
+    }
+
+    /// <summary>
+    /// A package launcher writes the game's output to logs\play.log instead of a pipe (CNF does), so
+    /// show the end of it when the script exits with an error.
+    /// </summary>
+    private void AppendPackageLogTail(string packageRoot)
+    {
+        try
+        {
+            var log = Path.Combine(packageRoot, "logs", "play.log");
+            if (!File.Exists(log)) return;
+
+            var lines = File.ReadLines(log).TakeLast(15).ToList();
+            if (lines.Count == 0) return;
+
+            AppendLog($"[..] {log}:");
+            foreach (var line in lines) AppendLog("   " + line);
+        }
+        catch
+        {
+            // Diagnostics only.
+        }
+    }
 
     private void StopGame()
     {

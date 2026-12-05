@@ -36,7 +36,13 @@ public static class ProcessRunner
 
             process.OutputDataReceived += (_, e) => { if (e.Data != null) log(e.Data); };
             process.ErrorDataReceived += (_, e) => { if (e.Data != null) log(e.Data); };
-            process.Exited += (_, _) => exit.TrySetResult(process.ExitCode);
+            process.Exited += (_, _) =>
+            {
+                // An exception here would be an unhandled one on a thread-pool thread, which ends
+                // the whole launcher: never read ExitCode without a guard.
+                try { exit.TrySetResult(process.ExitCode); }
+                catch { exit.TrySetResult(-1); }
+            };
 
             if (!process.Start())
             {
@@ -63,6 +69,11 @@ public static class ProcessRunner
         catch (Win32Exception)
         {
             log($"[!!] {fileName} is not installed or not on PATH.");
+            return -1;
+        }
+        catch (Exception ex)
+        {
+            log($"[!!] {fileName}: {ex.Message}");
             return -1;
         }
     }

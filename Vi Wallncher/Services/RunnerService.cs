@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using ViWallncher.Models;
 
 namespace ViWallncher.Services;
@@ -91,6 +92,86 @@ public sealed class RunnerService
 
     /// <summary>Searches a folder for a runnable executable, e.g. a freshly unpacked release.</summary>
     public static string FindExeIn(string dir) => FindBuiltExe(dir);
+
+    /// <summary>True when the runner's package ships its own launch script (CNF/larp does).</summary>
+    public static bool HasPackageLaunch(RunnerProfile p)
+    {
+        var exeDir = Path.GetDirectoryName(ExePath(p));
+        return !string.IsNullOrWhiteSpace(exeDir) && File.Exists(Path.Combine(exeDir, "launch.ps1"));
+    }
+
+    /// <summary>Removes a runner's downloaded/built folder, so it can be installed again later.</summary>
+    public static void DeleteSource(RunnerProfile p)
+    {
+        var dir = SourceDir(p);
+        if (!Directory.Exists(dir)) return;
+
+        // Git and unzipped releases can leave read-only files; those block a recursive delete.
+        foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+        {
+            try { File.SetAttributes(file, FileAttributes.Normal); }
+            catch { /* a file we cannot touch makes the delete below report it */ }
+        }
+
+        Directory.Delete(dir, recursive: true);
+        InvalidateExeCache();
+    }
+
+    /// <summary>A launcher that ships inside an unpacked package instead of a bare executable.</summary>
+    public sealed record PackageLaunch(string FileName, string Arguments, string WorkingDirectory, string Description);
+
+    /// <summary>
+    /// Some ports ship a package with its own launch script. CNF/larp documents configure.cmd and
+    /// then series-x.cmd (Series S: series-s.cmd); both run bin\launch.ps1, which reads game-dir.txt,
+    /// sets LARP_DATA_DIR/LARP_CACHE_DIR and passes the game path and --execute to the runner.
+    /// Starting the bare exe skipped all of that, so those packages are started through their script.
+    /// </summary>
+    public static PackageLaunch? FindPackageLaunch(
+        RunnerProfile p, AppConfig config, string? console = null)
+    {
+        var exeDir = Path.GetDirectoryName(ExePath(p));
+        if (string.IsNullOrWhiteSpace(exeDir)) return null;
+
+        var script = Path.Combine(exeDir, "launch.ps1");
+        if (!File.Exists(script)) return null;
+
+        // launch.ps1 resolves its package folder from its own location (bin\..), and series-x.cmd
+        // starts it from there; the working directory follows the same layout.
+        var packageRoot = Directory.GetParent(exeDir)?.FullName ?? exeDir;
+        WriteGameDirFile(script, packageRoot, config);
+
+        var arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"";
+        var mode = console ?? (config.ConsoleMode.TryGetValue(p.Id, out var saved) ? saved : "");
+        if (mode == "s") arguments += " -SeriesS";
+
+        return new PackageLaunch("powershell.exe", arguments, packageRoot,
+            "Started with the package's own launch.ps1 (the script behind series-x.cmd / series-s.cmd).");
+    }
+
+    /// <summary>Packages such as CNF read their game folder from game-dir.txt, so keep it in step.</summary>
+    private static void WriteGameDirFile(string script, string packageRoot, AppConfig config)
+    {
+        var gameFolder = (config.GameFolder ?? "").Trim().Trim('"').TrimEnd('\\');
+        if (gameFolder.Length == 0 || !Directory.Exists(gameFolder)) return;
+
+        try
+        {
+            if (!File.ReadAllText(script).Contains("game-dir.txt", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var file = Path.Combine(packageRoot, "game-dir.txt");
+            var current = File.Exists(file)
+                ? File.ReadLines(file).FirstOrDefault()?.Trim().TrimEnd('\\') ?? ""
+                : "";
+            if (string.Equals(current, gameFolder, StringComparison.OrdinalIgnoreCase)) return;
+
+            File.WriteAllText(file, gameFolder + Environment.NewLine, new UTF8Encoding(false));
+        }
+        catch
+        {
+            // The package script reports its own problems; a read-only package must not break Play.
+        }
+    }
 
     /// <summary>Drops cached executable lookups after the source tree or its build output changed.</summary>
     public static void InvalidateExeCache()

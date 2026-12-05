@@ -11,6 +11,12 @@ public partial class App : Application
         DispatcherUnhandledException += OnUnhandled;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             AppLog.Write("[!!] fatal: " + args.ExceptionObject);
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            // A failed background task must not take the window down unnoticed.
+            AppLog.Write("[!!] background task failed: " + args.Exception);
+            args.SetObserved();
+        };
         AppLog.Write($"--- Vi Wallncher started ({DateTime.Now:yyyy-MM-dd HH:mm:ss}) ---");
         base.OnStartup(e);
     }

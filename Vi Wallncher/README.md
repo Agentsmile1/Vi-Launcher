@@ -23,7 +23,7 @@ The published folder needs `Data\runners.json` next to `ViWallncher.exe` (it is 
 
 ## Install for all users (Windows Search)
 
-`dist\ViWallncher-0.4.0-x64.msi` installs the app to `C:\Program Files\Vi Wallncher` and creates a
+`dist\ViWallncher-1.1.0-x64.msi` installs the app to `C:\Program Files\Vi Wallncher` and creates a
 shortcut in the all-users Start Menu, which is what makes it show up in Windows Search for every account
 on the PC, plus a desktop shortcut and an entry in Settings → Apps (uninstall from there).
 
@@ -34,10 +34,10 @@ Rebuild the setup after a new `dotnet publish`:
 dotnet tool install --tool-path .tools wix --version 5.*
 
 # build the MSI (run from the project folder)
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-0.4.0-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-1.1.0-x64.msi
 ```
 
-Install silently with `msiexec /i dist\ViWallncher-0.4.0-x64.msi` (elevates), or just double-click it.
+Install silently with `msiexec /i dist\ViWallncher-1.1.0-x64.msi` (elevates), or just double-click it.
 Bump `Version` in `installer\Package.wxs` and the csproj for a new release; the `UpgradeCode` stays the
 same so a newer MSI replaces the old install. The MSI is unsigned, so SmartScreen may warn on other PCs.
 
@@ -45,7 +45,7 @@ same so a newer MSI replaces the old install. The MSI is unsigned, so SmartScree
 
 - **Home** — the selected runner, its build status, the big Play button (it installs the runner first when it is missing), and the port you picked
   (with a shortcut to the port board).
-- **Runners** — one card per runner: install/update (GitHub release → winget → full git clone/pull → build), check for upstream changes, launch, stop.
+- **Runners** — one card per runner: install/update (GitHub release → winget → full git clone/pull → build), check for upstream changes, launch, stop, and delete the installed copy (the card stays so it can be installed again).
   Below the runners from `Data\runners.json` it lists **every Portwatch build** as its own runner, so any port can be
   cloned and built from here; those entries have no fixed recipe, so the launcher detects `Cargo.toml` (cargo build)
   or `CMakeLists.txt` (cmake build) and launches the newest exe the build produced.
