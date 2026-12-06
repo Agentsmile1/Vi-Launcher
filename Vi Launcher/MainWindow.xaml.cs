@@ -598,6 +598,7 @@ public partial class MainWindow : Window
                     : $"You are on the newest Vi Launcher ({LauncherUpdateService.CurrentVersionText}).";
 
             if (manual || newer) AppendLog("[..] " + _launcherUpdateNote);
+            else AppLog.Write("[..] " + _launcherUpdateNote);
         }
         catch (Exception ex)
         {

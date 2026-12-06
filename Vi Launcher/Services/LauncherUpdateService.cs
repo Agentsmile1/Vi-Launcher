@@ -19,13 +19,14 @@ public sealed class LauncherUpdateService
 {
     public const string RepoSlug = "Agentsmile1/Vi-Launcher";
 
-    private static readonly HttpClient Http = CreateClient();
-
     /// <summary>The version this executable was built as, from the project file.</summary>
     public static Version CurrentVersion { get; } =
         Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0);
 
     public static string CurrentVersionText => CurrentVersion.ToString(3);
+
+    // Declared after CurrentVersion: static fields initialize in order, and the user agent reads it.
+    private static readonly HttpClient Http = CreateClient();
 
     private static HttpClient CreateClient()
     {
