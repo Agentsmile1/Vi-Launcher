@@ -42,6 +42,9 @@ public sealed class RunnerProfile
     public ConsoleArgs? ConsoleArgs { get; set; }
     /// <summary>Portwatch entry: no fixed build recipe, so Cargo/CMake is detected and the exe is found after building.</summary>
     public bool AutoBuild { get; set; }
+
+    /// <summary>Keep this runner on its newest GitHub release: installed on first start, updated on every start.</summary>
+    public bool AutoUpdate { get; set; }
     /// <summary>Keyed by "amd", "nvidia" or "both".</summary>
     public Dictionary<string, RecommendedSet> Recommended { get; set; } = new();
 }

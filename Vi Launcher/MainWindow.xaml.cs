@@ -81,6 +81,7 @@ public partial class MainWindow : Window
         SetupWatch();
 
         if (_config.AutoCheckLauncher) _ = CheckLauncherUpdateAsync(manual: false);
+        _ = AutoUpdateRunnersAsync();
 
         Opacity = 0;
         Loaded += OnWindowLoaded;
@@ -559,6 +560,52 @@ public partial class MainWindow : Window
         SettingsDataPath.Text = Paths.Root;
         UpdateWatchUi();
         RefreshUpdateUi();
+    }
+
+    // ------------------------------------------------------------ runner updates
+
+    /// <summary>
+    /// Runners flagged autoUpdate (Darner) are installed on first start and moved to their newest
+    /// GitHub release on every start, so the port in the launcher is never an old build.
+    /// </summary>
+    private async Task AutoUpdateRunnersAsync()
+    {
+        var watched = _runners.Where(r => r.AutoUpdate).ToList();
+        if (watched.Count == 0) return;
+
+        // Let the window and the Portwatch feed settle before a download starts.
+        await Task.Delay(TimeSpan.FromSeconds(4));
+
+        foreach (var runner in watched)
+        {
+            // A task the user started, or a running game, takes priority over the automatic update.
+            if (_taskCts != null) return;
+            if (_gameProcess != null && !_gameProcess.HasExited) return;
+
+            try
+            {
+                if (!_runnerService.IsInstalled(runner))
+                {
+                    AppendLog($"[..] {runner.Name} is not installed yet \u2014 installing it now.");
+                    await InstallRunnerAsync(runner);
+                    continue;
+                }
+
+                var (message, available) = await _runnerService.CheckForUpdateAsync(runner, CancellationToken.None);
+                if (!available)
+                {
+                    AppLog.Write($"[..] {runner.Name}: {message}");
+                    continue;
+                }
+
+                AppendLog($"[..] {runner.Name}: {message} Updating it now.");
+                await InstallRunnerAsync(runner);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write($"[!!] {runner.Name} auto-update: {ex.Message}");
+            }
+        }
     }
 
     // ------------------------------------------------------------- self update

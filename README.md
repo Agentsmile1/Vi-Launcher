@@ -49,7 +49,7 @@ The output in `publish\` needs `Data\runners.json` beside `ViLauncher.exe` (copi
 ```powershell
 cd "Vi Launcher"
 dotnet tool install --tool-path .tools wix --version 5.*     # once
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.3.0-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.4.0-x64.msi
 ```
 
 The MSI installs to `C:\Program Files\Vi Launcher`, creates all-users Start Menu and desktop shortcuts
@@ -62,7 +62,9 @@ SmartScreen may warn on other PCs.
 
 - **Home** — selected runner, build status, Play (installs the runner first if needed), and your picked port.
 - **Runners** — install/update (GitHub release → winget → full clone/pull → build), check for upstream changes, launch, stop,
-  plus one entry per Portwatch build with automatic `cargo`/`cmake` build detection.
+  plus one entry per Portwatch build with automatic `cargo`/`cmake` build detection. **Darner** (formerly
+  VIctory-NVIDIA) is the first card and is marked `"autoUpdate": true`, so it is installed on first start and
+  moved to its newest GitHub release every time the launcher opens.
 - **PortsWatching** — the full Portwatch VI community feed (score, milestone, testers, frame rate),
   refreshed every 5 minutes with new-build badges. Read-only: it never downloads or launches a build.
 - **Settings** — game folder/executable, Discord, data folder, runner list reload, and the launcher's own

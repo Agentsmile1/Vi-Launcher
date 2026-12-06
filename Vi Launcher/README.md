@@ -23,7 +23,7 @@ The published folder needs `Data\runners.json` next to `ViLauncher.exe` (it is c
 
 ## Install for all users (Windows Search)
 
-`dist\ViLauncher-1.3.0-x64.msi` installs the app to `C:\Program Files\Vi Launcher` and creates a
+`dist\ViLauncher-1.4.0-x64.msi` installs the app to `C:\Program Files\Vi Launcher` and creates a
 shortcut in the all-users Start Menu, which is what makes it show up in Windows Search for every account
 on the PC, plus a desktop shortcut and an entry in Settings → Apps (uninstall from there).
 
@@ -34,10 +34,10 @@ Rebuild the setup after a new `dotnet publish`:
 dotnet tool install --tool-path .tools wix --version 5.*
 
 # build the MSI (run from the project folder)
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.3.0-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.4.0-x64.msi
 ```
 
-Install silently with `msiexec /i dist\ViLauncher-1.3.0-x64.msi` (elevates), or just double-click it.
+Install silently with `msiexec /i dist\ViLauncher-1.4.0-x64.msi` (elevates), or just double-click it.
 Bump `Version` in `installer\Package.wxs` and the csproj for a new release; the `UpgradeCode` stays the
 same so a newer MSI replaces the old install. The MSI is unsigned, so SmartScreen may warn on other PCs.
 
@@ -50,6 +50,9 @@ same so a newer MSI replaces the old install. The MSI is unsigned, so SmartScree
   cloned and built from here; those entries have no fixed recipe, so the launcher detects `Cargo.toml` (cargo build)
   or `CMakeLists.txt` (cmake build) and launches the newest exe the build produced.
   Per-runner console mode (Series X / Series S / Off) and graphics card profile (AMD / Nvidia / Off) when the runner defines recommended settings.
+  **Darner** (formerly VIctory-NVIDIA) is the recommended first card: it installs the newest `darner.exe` from
+  its GitHub mirror and is marked `"autoUpdate": true`, so it is installed on first start and updated on every
+  start without pressing Update.
 - **PortsWatching** — the full public community feed from Portwatch VI (`portwatch-vi.xyz/data/community.json`):
   every build, ranked ones first with score, milestone, testers and frame rate, then the builds still under test.
   Click a build to inspect it, then **Set as my pick** to remember it; open or copy its repository from the detail card.
@@ -119,6 +122,10 @@ when the app is not installed.
 - `consoleArgs` and `recommended` are optional; add them only from the runner's own documentation.
 - Sources are cloned (the whole repository) to `%LOCALAPPDATA%\ViLauncher\sources\<id>` and built there with `cmd.exe`. A release install is unpacked into the same folder and its tag is kept in `.vi-release`.
 - Install tries the newest GitHub release first: it picks a Windows `.zip` or `.exe` asset, skips checksums and symbols, and only builds from source when no such asset exists.
+- `"autoUpdate": true` keeps a runner current: on every start the launcher installs it when it is missing and
+  replaces it when a newer release exists, logging each step to the console. Darner uses it, because the project
+  ships several builds a day. Anything you start yourself, or a running game, takes priority over the automatic
+  update.
 
 ## Notes
 

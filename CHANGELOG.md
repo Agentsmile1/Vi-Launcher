@@ -3,6 +3,21 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
+## 1.4.0 — 2026-12-06
+
+### Added
+
+- **Darner is a first-class runner.** The renamed VIctory-NVIDIA now sits at the top of the Runners page.
+  Install/Update downloads the newest `darner.exe` from the `tyr0nsur/Darner` GitHub mirror into
+  `%LOCALAPPDATA%\ViLauncher\sources\darner` (no clone, no toolchain), and it starts as
+  `darner.exe play "<your game_scarlett_master.exe>"`, the launch form its README documents. An Nvidia
+  graphics profile pins DLSS Quality, which is Darner's own default; Off leaves every setting to its F1 menu.
+  Darner ships no game files — point the launcher at your own dump.
+- **Runners marked `"autoUpdate": true` keep themselves current.** At every start, after the window settles,
+  the launcher installs such a runner when it is missing and moves it to its newest GitHub release when one
+  exists, logging each step in the console. A task you started or a running game takes priority, and a failed
+  check only writes a line to the log. Darner is the first runner using it.
+
 ## 1.3.0 — 2026-12-06
 
 ### Added
