@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private readonly ConfigService _configService = new();
     private readonly RunnerService _runnerService = new();
     private readonly PortsService _portsService = new();
+    private readonly LauncherUpdateService _launcherUpdates = new();
     private readonly Dictionary<string, Border> _cards = new();
     private readonly Dictionary<string, TextBlock> _cardStatus = new();
     private readonly Dictionary<string, Border> _portRows = new();
@@ -57,6 +58,9 @@ public partial class MainWindow : Window
     private string _portsSignature = "";
     private int _newBadgeCount;
     private int _watchFailures;
+    private LauncherRelease? _launcherUpdate;
+    private bool _launcherUpdateBusy;
+    private string _launcherUpdateNote = "";
 
     private int WatchMinutes => Math.Clamp(_config.WatchMinutes, 1, 60);
 
@@ -68,13 +72,15 @@ public partial class MainWindow : Window
         _seenPorts = new HashSet<string>(_config.SeenPorts ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
         _watchTimer.Tick += WatchTick;
 
-        AppendLog("Vi Launcher 1.2.0");
+        AppendLog("Vi Launcher " + LauncherUpdateService.CurrentVersionText);
         LoadRunners();
 
         ShowPage("home");
         RefreshAll();
         _ = LoadPortsAsync(force: false);
         SetupWatch();
+
+        if (_config.AutoCheckLauncher) _ = CheckLauncherUpdateAsync(manual: false);
 
         Opacity = 0;
         Loaded += OnWindowLoaded;
@@ -552,6 +558,118 @@ public partial class MainWindow : Window
         SettingsGameExeBox.Text = string.IsNullOrWhiteSpace(_config.GameExe) ? "" : _config.GameExe;
         SettingsDataPath.Text = Paths.Root;
         UpdateWatchUi();
+        RefreshUpdateUi();
+    }
+
+    // ------------------------------------------------------------- self update
+
+    private async void LauncherCheck_Click(object sender, RoutedEventArgs e) =>
+        await CheckLauncherUpdateAsync(manual: true);
+
+    private void AutoUpdateToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _config.AutoCheckLauncher = !_config.AutoCheckLauncher;
+        _configService.Save(_config);
+        RefreshUpdateUi();
+
+        if (_config.AutoCheckLauncher && _launcherUpdate == null) _ = CheckLauncherUpdateAsync(manual: false);
+    }
+
+    /// <summary>Asks GitHub for the newest launcher release; silent at startup, logged when asked for.</summary>
+    private async Task CheckLauncherUpdateAsync(bool manual)
+    {
+        if (_launcherUpdateBusy) return;
+        _launcherUpdateBusy = true;
+        RefreshUpdateUi();
+
+        if (manual)
+            AppendLog($"[..] Checking GitHub for a newer Vi Launcher than {LauncherUpdateService.CurrentVersionText}…");
+
+        try
+        {
+            var release = await _launcherUpdates.GetLatestAsync(CancellationToken.None);
+            var newer = release != null && release.Version > LauncherUpdateService.CurrentVersion;
+            _launcherUpdate = newer ? release : null;
+
+            _launcherUpdateNote = newer
+                ? $"Vi Launcher {release!.Version.ToString(3)} is available on GitHub."
+                : release == null
+                    ? "No launcher release with an installer was found on GitHub."
+                    : $"You are on the newest Vi Launcher ({LauncherUpdateService.CurrentVersionText}).";
+
+            if (manual || newer) AppendLog("[..] " + _launcherUpdateNote);
+        }
+        catch (Exception ex)
+        {
+            _launcherUpdateNote = "Could not reach GitHub: " + ex.Message;
+            if (manual) AppendLog("[!!] " + _launcherUpdateNote);
+            else AppLog.Write("[..] launcher update check: " + ex.Message);
+        }
+        finally
+        {
+            _launcherUpdateBusy = false;
+            RefreshUpdateUi();
+        }
+    }
+
+    /// <summary>Downloads the newer installer, hands it to msiexec, and closes so the exe can be replaced.</summary>
+    private async void LauncherUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        var release = _launcherUpdate;
+        if (release == null || _launcherUpdateBusy) return;
+
+        _launcherUpdateBusy = true;
+        _launcherUpdateNote = $"Downloading Vi Launcher {release.Version.ToString(3)}…";
+        RefreshUpdateUi();
+        AppendLog($"[..] Downloading Vi Launcher {release.Tag}: {release.AssetName}…");
+
+        try
+        {
+            var progress = new Progress<double>(percent =>
+            {
+                _launcherUpdateNote = $"Downloading Vi Launcher {release.Version.ToString(3)}… {percent:0}%";
+                RefreshUpdateUi();
+            });
+
+            var msi = await _launcherUpdates.DownloadAsync(release, progress, CancellationToken.None);
+            AppendLog($"[ok] Downloaded the Vi Launcher {release.Version.ToString(3)} installer.");
+
+            _launcherUpdateNote = "Installing…";
+            RefreshUpdateUi();
+            _launcherUpdates.Install(msi);
+
+            AppendLog("[..] The installer is running. Vi Launcher closes now and reopens on the new version.");
+            Close();
+        }
+        catch (Exception ex)
+        {
+            // Declining the administrator prompt surfaces here; the launcher keeps running.
+            _launcherUpdateBusy = false;
+            _launcherUpdateNote = "Update did not start: " + ex.Message;
+            AppendLog("[!!] " + _launcherUpdateNote);
+            RefreshUpdateUi();
+        }
+    }
+
+    private void RefreshUpdateUi()
+    {
+        var available = _launcherUpdate != null;
+
+        SideUpdateButton.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+        if (available) SideUpdateButton.Content = "Update to " + _launcherUpdate!.Version.ToString(3);
+
+        UpdateInstallButton.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+        UpdateInstallButton.IsEnabled = available && !_launcherUpdateBusy;
+        SideUpdateButton.IsEnabled = available && !_launcherUpdateBusy;
+        UpdateCheckButton.IsEnabled = !_launcherUpdateBusy;
+        UpdateCheckButton.Content = _launcherUpdateBusy ? "Checking…" : "Check for updates";
+        AutoUpdateButton.Content = "Auto-update: " + (_config.AutoCheckLauncher ? "ON" : "OFF");
+
+        UpdateStatusText.Text = _launcherUpdateBusy
+            ? "Checking GitHub…"
+            : _launcherUpdateNote.Length > 0
+                ? _launcherUpdateNote
+                : $"You are running Vi Launcher {LauncherUpdateService.CurrentVersionText}.";
     }
 
     private void UpdateRunState()

@@ -12,6 +12,9 @@ public sealed class AppConfig
     /// <summary>Check the Portwatch feed in the background while the app is open.</summary>
     public bool WatchPorts { get; set; } = true;
 
+    /// <summary>Ask GitHub for a newer Vi Launcher release when the launcher starts.</summary>
+    public bool AutoCheckLauncher { get; set; } = true;
+
     /// <summary>Minutes between automatic Portwatch checks.</summary>
     public int WatchMinutes { get; set; } = 5;
 

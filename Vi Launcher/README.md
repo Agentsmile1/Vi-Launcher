@@ -23,7 +23,7 @@ The published folder needs `Data\runners.json` next to `ViLauncher.exe` (it is c
 
 ## Install for all users (Windows Search)
 
-`dist\ViLauncher-1.2.0-x64.msi` installs the app to `C:\Program Files\Vi Launcher` and creates a
+`dist\ViLauncher-1.3.0-x64.msi` installs the app to `C:\Program Files\Vi Launcher` and creates a
 shortcut in the all-users Start Menu, which is what makes it show up in Windows Search for every account
 on the PC, plus a desktop shortcut and an entry in Settings → Apps (uninstall from there).
 
@@ -34,10 +34,10 @@ Rebuild the setup after a new `dotnet publish`:
 dotnet tool install --tool-path .tools wix --version 5.*
 
 # build the MSI (run from the project folder)
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.2.0-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.3.0-x64.msi
 ```
 
-Install silently with `msiexec /i dist\ViLauncher-1.2.0-x64.msi` (elevates), or just double-click it.
+Install silently with `msiexec /i dist\ViLauncher-1.3.0-x64.msi` (elevates), or just double-click it.
 Bump `Version` in `installer\Package.wxs` and the csproj for a new release; the `UpgradeCode` stays the
 same so a newer MSI replaces the old install. The MSI is unsigned, so SmartScreen may warn on other PCs.
 
@@ -56,7 +56,7 @@ same so a newer MSI replaces the old install. The MSI is unsigned, so SmartScree
   While the app is open it re-checks the feed every 5 minutes on its own, flags anything new with a
   **new** badge and a banner, and puts the count on the PortsWatching sidebar entry.
   Read-only — this page never downloads or launches a build.
-- **Settings** — game folder and executable, community Discord, launcher data folder, reload the runner list.
+- **Settings** — game folder and executable, community Discord, launcher data folder, reload the runner list, and **Launcher update**: the app asks GitHub for the newest Vi Launcher release at startup, shows **Update to <version>** when one is newer, and installs it for you (download → `msiexec` → relaunch) instead of sending you to the releases page.
 - **Console** — every command and the game's own output, streamed live; it is also written to `%LOCALAPPDATA%\ViLauncher\logs\app.log`.
 
 The window opens with a fade, pages slide in, cards and port rows glide on hover, and buttons animate

@@ -3,7 +3,21 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
-## 1.2.0 — in testing, not released yet
+## 1.3.0 — 2026-12-06
+
+### Added
+
+- **The launcher updates itself from GitHub.** At startup Vi Launcher asks the `Vi-Launcher` GitHub
+  releases for the newest `ViLauncher-<version>-x64.msi`. When it is newer than the running build, an
+  **Update to <version>** button appears under the sidebar and in Settings → Launcher update; one click
+  downloads the installer into `%LOCALAPPDATA%\ViLauncher\updates\`, hands it to `msiexec`, closes the
+  launcher and lets the per-machine install replace it in place. Windows asks for administrator rights once;
+  game paths, runners and installed builds are untouched.
+- **Auto-update switch.** Settings → Launcher update turns the startup check on or off, and **Check for
+  updates** looks immediately. A failed check (offline, GitHub rate-limited) only writes a line to the log and
+  leaves the app running.
+
+## 1.2.0 — 2026-12-06
 
 ### Renamed
 

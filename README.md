@@ -49,7 +49,7 @@ The output in `publish\` needs `Data\runners.json` beside `ViLauncher.exe` (copi
 ```powershell
 cd "Vi Launcher"
 dotnet tool install --tool-path .tools wix --version 5.*     # once
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.2.0-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.3.0-x64.msi
 ```
 
 The MSI installs to `C:\Program Files\Vi Launcher`, creates all-users Start Menu and desktop shortcuts
@@ -65,7 +65,8 @@ SmartScreen may warn on other PCs.
   plus one entry per Portwatch build with automatic `cargo`/`cmake` build detection.
 - **PortsWatching** — the full Portwatch VI community feed (score, milestone, testers, frame rate),
   refreshed every 5 minutes with new-build badges. Read-only: it never downloads or launches a build.
-- **Settings** — game folder/executable, Discord, data folder, runner list reload.
+- **Settings** — game folder/executable, Discord, data folder, runner list reload, and the launcher's own
+  update (auto-check GitHub at startup, one-click install of a newer release in place).
 - **Console** — live command and game output, also logged to `%LOCALAPPDATA%\ViLauncher\logs\app.log`.
 
 State and cloned sources live in `%LOCALAPPDATA%\ViLauncher\`.

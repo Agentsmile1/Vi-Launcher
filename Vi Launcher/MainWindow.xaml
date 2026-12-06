@@ -168,8 +168,13 @@
                                         Padding="8,5" Margin="0,9,0,0" Click="HomeChooseGame_Click"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="MIAMI · 1986   v1.2.0" FontFamily="{StaticResource DisplayFont}"
+                        <TextBlock Text="MIAMI · 1986   v1.3.0" FontFamily="{StaticResource DisplayFont}"
                                    FontSize="9.5" Foreground="{StaticResource MutedBrush}" Margin="4,10,0,0"/>
+                        <Button x:Name="SideUpdateButton" Style="{StaticResource AccentButton}"
+                                Content="Update Vi Launcher" FontSize="11" Padding="10,6"
+                                HorizontalAlignment="Left" Margin="4,8,0,0"
+                                Visibility="Collapsed" Click="LauncherUpdate_Click"
+                                ToolTip="Downloads the newest Vi Launcher from GitHub and installs it over this one."/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -745,6 +750,30 @@
                                                TextWrapping="Wrap"/>
                                     <Button Style="{StaticResource DiscordButton}" Content="Join our Discord"
                                             HorizontalAlignment="Left" Margin="0,12,0,0" Click="Discord_Click"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="LAUNCHER UPDATE" Style="{StaticResource SectionLabel}" Margin="0,0,0,10"/>
+                                    <TextBlock x:Name="UpdateStatusText" Text="" FontSize="12"
+                                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <Button x:Name="UpdateCheckButton" Style="{StaticResource GhostButton}"
+                                                Content="Check for updates" Click="LauncherCheck_Click"
+                                                ToolTip="Asks GitHub for the newest Vi Launcher release."/>
+                                        <Button x:Name="UpdateInstallButton" Style="{StaticResource AccentButton}"
+                                                Content="Install update" Margin="8,0,0,0"
+                                                Visibility="Collapsed" Click="LauncherUpdate_Click"
+                                                ToolTip="Downloads the newest Vi Launcher from GitHub and installs it here."/>
+                                    </StackPanel>
+                                    <Button x:Name="AutoUpdateButton" Style="{StaticResource GhostButton}"
+                                            Content="Auto-update: ON" HorizontalAlignment="Left"
+                                            Margin="0,12,0,0" Click="AutoUpdateToggle_Click"
+                                            ToolTip="Check GitHub for a newer launcher when the app starts."/>
+                                    <TextBlock Text="An update downloads the installer from the Vi-Launcher GitHub releases and runs it: Windows asks for administrator rights once, the launcher closes and reopens on the new version. Game paths, runners and builds stay where they are."
+                                               FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               TextWrapping="Wrap" Margin="0,10,0,0"/>
                                 </StackPanel>
                             </Border>
 
