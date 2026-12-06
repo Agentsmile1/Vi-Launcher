@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <Resource Include="Assets\app.png" />
+    <Resource Include="Assets\hero.jpg" />
+    <Resource Include="Assets\promo.jpg" />
     <Content Include="Data\runners.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

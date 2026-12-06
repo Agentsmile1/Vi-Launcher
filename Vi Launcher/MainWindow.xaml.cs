@@ -18,17 +18,26 @@ public partial class MainWindow : Window
 {
     private const string DiscordInviteCode = "Qr6UhhfJp";
 
-    private static readonly Brush CardIdleBrush = new SolidColorBrush(Color.FromRgb(0x19, 0x0E, 0x26));
-    private static readonly Brush CardSelectedBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x12, 0x38));
-    private static readonly Brush OutlineBrush = new SolidColorBrush(Color.FromRgb(0x3B, 0x23, 0x50));
-    private static readonly Brush AccentBrush2 = new SolidColorBrush(Color.FromRgb(0xFF, 0x2E, 0x9A));
-    private static readonly Brush MutedBrush2 = new SolidColorBrush(Color.FromRgb(0xB9, 0xA0, 0xCC));
+    private static readonly Brush CardIdleBrush = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14));
+    private static readonly Brush CardSelectedBrush = new SolidColorBrush(Color.FromRgb(0x22, 0x17, 0x22));
+    private static readonly Brush OutlineBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x2A));
+    private static readonly Brush AccentBrush2 = new SolidColorBrush(Color.FromRgb(0xFF, 0x5F, 0xB0));
+    private static readonly Brush MutedBrush2 = new SolidColorBrush(Color.FromRgb(0x9B, 0x95, 0xA3));
     private static readonly Brush GoodBrush2 = new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80));
     private static readonly Brush WarnBrush2 = new SolidColorBrush(Color.FromRgb(0xFF, 0xC1, 0x45));
     private static readonly Brush BadBrush2 = new SolidColorBrush(Color.FromRgb(0xFF, 0x60, 0x7D));
-    private static readonly Brush PillIdleBrush = new SolidColorBrush(Color.FromRgb(0x24, 0x15, 0x35));
-    private static readonly Brush PickPillBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x12, 0x50));
-    private static readonly Brush CyanBrush2 = new SolidColorBrush(Color.FromRgb(0x2F, 0xF3, 0xE0));
+    private static readonly Brush PillIdleBrush = new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20));
+    private static readonly Brush PickPillBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x12, 0x30));
+    private static readonly Brush CyanBrush2 = new SolidColorBrush(Color.FromRgb(0xC0, 0x84, 0xFC));
+
+    private static readonly Brush[] AvatarBrushes =
+    {
+        Gradient(Color.FromRgb(0xFF, 0x6E, 0xC7), Color.FromRgb(0xA8, 0x2B, 0x8F)),
+        Gradient(Color.FromRgb(0xA8, 0x55, 0xF7), Color.FromRgb(0x5B, 0x21, 0xB6)),
+        Gradient(Color.FromRgb(0xFF, 0x8A, 0x50), Color.FromRgb(0xC2, 0x3B, 0x2E)),
+        Gradient(Color.FromRgb(0x38, 0xBD, 0xF8), Color.FromRgb(0x1D, 0x4E, 0xD8)),
+        Gradient(Color.FromRgb(0x34, 0xD3, 0x99), Color.FromRgb(0x0F, 0x76, 0x6E)),
+    };
     private static readonly CubicEase EaseOut = new() { EasingMode = EasingMode.EaseOut };
 
     private readonly ConfigService _configService = new();
@@ -36,6 +45,7 @@ public partial class MainWindow : Window
     private readonly PortsService _portsService = new();
     private readonly LauncherUpdateService _launcherUpdates = new();
     private readonly Dictionary<string, Border> _cards = new();
+    private readonly List<TextBlock> _runnerHeaders = new();
     private readonly Dictionary<string, TextBlock> _cardStatus = new();
     private readonly Dictionary<string, Border> _portRows = new();
     private readonly Dictionary<string, Border> _portBars = new();
@@ -249,13 +259,16 @@ public partial class MainWindow : Window
         RunnerList.Children.Clear();
         _cards.Clear();
         _cardStatus.Clear();
+        _runnerHeaders.Clear();
         var headerAdded = false;
 
         foreach (var runner in _runners)
         {
             if (runner.AutoBuild && !headerAdded)
             {
-                RunnerList.Children.Add(RunnerSectionHeader($"PORTPWATCH PORTS · {_runners.Count(r => r.AutoBuild)}"));
+                var header = RunnerSectionHeader($"PORTPWATCH PORTS · {_runners.Count(r => r.AutoBuild)}");
+                _runnerHeaders.Add(header);
+                RunnerList.Children.Add(header);
                 headerAdded = true;
             }
 
@@ -277,6 +290,7 @@ public partial class MainWindow : Window
                              : null)
                          ?? DefaultRunner();
         SelectRunner(selectable, persist: IsCnfRunner(selectable));
+        FilterRunnerList();
     }
 
     private RunnerProfile? DefaultRunner() =>
@@ -290,18 +304,54 @@ public partial class MainWindow : Window
     private static TextBlock RunnerSectionHeader(string text) => new()
     {
         Text = text,
-        FontSize = 10,
+        FontSize = 9.5,
         FontWeight = FontWeights.SemiBold,
         Foreground = MutedBrush2,
-        Margin = new Thickness(2, 14, 0, 7),
+        Margin = new Thickness(12, 14, 8, 6),
     };
+
+    private static Brush Gradient(Color from, Color to) =>
+        new LinearGradientBrush(from, to, new Point(0, 0), new Point(1, 1));
+
+    private static string Initials(string name)
+    {
+        // Names like "Victory - SandBar" must not give "V-".
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(part => part.Length > 0 && char.IsLetterOrDigit(part[0]))
+            .ToArray();
+        if (parts.Length == 0) return "?";
+
+        var first = char.ToUpperInvariant(parts[0][0]).ToString();
+        return parts.Length == 1 ? first : first + char.ToUpperInvariant(parts[1][0]);
+    }
+
+    private static Brush AvatarBrush(RunnerProfile runner) =>
+        AvatarBrushes[Math.Abs(runner.Id.GetHashCode()) % AvatarBrushes.Length];
 
     private Border CreateRunnerCard(RunnerProfile runner)
     {
+        var avatar = new Border
+        {
+            Width = 40,
+            Height = 40,
+            CornerRadius = new CornerRadius(12),
+            Background = AvatarBrush(runner),
+            Child = new TextBlock
+            {
+                Text = Initials(runner.Name),
+                FontFamily = (FontFamily)FindResource("DisplayFont"),
+                FontSize = 15,
+                FontWeight = FontWeights.Bold,
+                Foreground = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+
         var name = new TextBlock
         {
             Text = runner.Name,
-            FontSize = 13.5,
+            FontSize = 13,
             FontWeight = FontWeights.SemiBold,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -311,52 +361,45 @@ public partial class MainWindow : Window
             Text = RunnerStatusText(runner),
             FontSize = 11,
             Foreground = MutedBrush2,
-            Margin = new Thickness(0, 4, 0, 0),
+            Margin = new Thickness(0, 2, 0, 0),
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
         _cardStatus[runner.Id] = status;
 
-        var repo = new TextBlock
-        {
-            Text = RepoLabel(runner),
-            FontSize = 10.5,
-            Foreground = MutedBrush2,
-            Margin = new Thickness(0, 2, 0, 0),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        };
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(name);
+        text.Children.Add(status);
 
-        var dot = new System.Windows.Shapes.Ellipse
-        {
-            Width = 7,
-            Height = 7,
-            Fill = _runnerService.IsInstalled(runner) ? GoodBrush2 : OutlineBrush,
-            Margin = new Thickness(0, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        var header = new StackPanel { Orientation = Orientation.Horizontal };
-        header.Children.Add(dot);
-        header.Children.Add(name);
-
-        var content = new StackPanel();
-        content.Children.Add(header);
-        content.Children.Add(status);
-        content.Children.Add(repo);
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(avatar, 0);
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(avatar);
+        grid.Children.Add(text);
 
         var card = new Border
         {
-            Style = (Style)FindResource("Card"),
-            Padding = new Thickness(13, 11, 13, 11),
-            Margin = new Thickness(0, 0, 0, 8),
+            Padding = new Thickness(8, 7, 8, 7),
+            Margin = new Thickness(0, 0, 0, 2),
+            CornerRadius = new CornerRadius(12),
             Cursor = Cursors.Hand,
-            Background = CardIdleBrush,
-            BorderBrush = OutlineBrush,
-            Child = content,
+            Background = Brushes.Transparent,
+            Child = grid,
+            Tag = runner,
         };
 
         AttachHover(card, 3, 0);
-        card.MouseLeftButtonUp += (_, _) => SelectRunner(runner, persist: true);
+        card.MouseLeftButtonUp += (_, _) => ShowRunner(runner);
         return card;
+    }
+
+    /// <summary>A click in the rail picks the runner; from any other page that means its build page.</summary>
+    private void ShowRunner(RunnerProfile runner)
+    {
+        var staying = RunnersPage.Visibility == Visibility.Visible;
+        SelectRunner(runner, persist: true);
+        if (!staying) ShowPage("home");
     }
 
     private string RepoLabel(RunnerProfile runner)
@@ -393,8 +436,7 @@ public partial class MainWindow : Window
         foreach (var (id, card) in _cards)
         {
             var selected = runner != null && id == runner.Id;
-            card.Background = selected ? CardSelectedBrush : CardIdleBrush;
-            card.BorderBrush = selected ? AccentBrush2 : OutlineBrush;
+            card.Background = selected ? CardSelectedBrush : Brushes.Transparent;
         }
 
         RefreshDetail();
@@ -407,16 +449,8 @@ public partial class MainWindow : Window
     {
         foreach (var runner in _runners)
         {
-            var installed = _runnerService.IsInstalled(runner);
             if (_cardStatus.TryGetValue(runner.Id, out var text))
                 text.Text = RunnerStatusText(runner);
-
-            if (_cards.TryGetValue(runner.Id, out var card) && card.Child is StackPanel panel
-                && panel.Children.Count > 0 && panel.Children[0] is StackPanel header
-                && header.Children.Count > 0 && header.Children[0] is System.Windows.Shapes.Ellipse dot)
-            {
-                dot.Fill = installed ? GoodBrush2 : OutlineBrush;
-            }
         }
 
         RefreshDetail();
@@ -520,10 +554,11 @@ public partial class MainWindow : Window
         HomeGameExe.Text = gameExe;
         SideGameExe.Text = gameExe;
         HomeGameFolder.Text = string.IsNullOrWhiteSpace(_config.GameFolder) ? "not set" : _config.GameFolder;
+        HomeDataPath.Text = Paths.Root;
 
         if (runner != null && _runnerService.IsInstalled(runner))
             SetPill(HomeStatusPill, HomeStatusText, RunnerStatusText(runner),
-                new SolidColorBrush(Color.FromRgb(0x0E, 0x3A, 0x2E)), GoodBrush2);
+                new SolidColorBrush(Color.FromRgb(0x14, 0x2A, 0x1E)), GoodBrush2);
         else
             SetPill(HomeStatusPill, HomeStatusText, "not installed", PillIdleBrush, MutedBrush2);
 
@@ -975,7 +1010,6 @@ public partial class MainWindow : Window
             UpdateNavBadge();
         }
 
-        var selectedBackground = new SolidColorBrush(Color.FromRgb(0x2A, 0x12, 0x38));
         foreach (var (button, key, bar) in new[]
                  {
                      (NavHome, "home", NavHomeBar),
@@ -985,9 +1019,8 @@ public partial class MainWindow : Window
                  })
         {
             var on = key == page;
-            button.Background = on ? selectedBackground : Brushes.Transparent;
+            button.Background = Brushes.Transparent;
             button.Foreground = on ? Brushes.White : MutedBrush2;
-            button.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
             bar.Opacity = on ? 1 : 0;
         }
 
@@ -1039,6 +1072,62 @@ public partial class MainWindow : Window
         {
             AppendLog("[!!] Could not open Discord: " + ex.Message);
         }
+    }
+
+    private void Max_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == System.Windows.WindowState.Maximized
+            ? System.Windows.WindowState.Normal
+            : System.Windows.WindowState.Maximized;
+
+        if (MaxButton.Content is TextBlock glyph)
+            glyph.Text = WindowState == System.Windows.WindowState.Maximized ? "\uE923" : "\uE922";
+    }
+
+    private void OpenSettings_Click(object sender, RoutedEventArgs e) => ShowPage("settings");
+
+    private void AddBuild_Click(object sender, RoutedEventArgs e)
+    {
+        AppendLog("[..] Add a build: edit Data\\runners.json in the launcher data folder, then reload it from Settings.");
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", Paths.Root) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppendLog("[!!] " + ex.Message);
+        }
+    }
+
+    private void LibrarySearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        LibrarySearchPlaceholder.Visibility = string.IsNullOrWhiteSpace(LibrarySearchBox.Text)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        FilterRunnerList();
+    }
+
+    /// <summary>Narrows the project rail while keeping the runner the user is on selected.</summary>
+    private void FilterRunnerList()
+    {
+        if (LibrarySearchBox == null) return;
+
+        var query = LibrarySearchBox.Text.Trim();
+
+        foreach (var child in RunnerList.Children)
+        {
+            if (child is not FrameworkElement element || element.Tag is not RunnerProfile runner) continue;
+
+            var match = query.Length == 0 ||
+                        runner.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                        RepoLabel(runner).Contains(query, StringComparison.OrdinalIgnoreCase);
+            element.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        foreach (var header in _runnerHeaders)
+            header.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // --------------------------------------------------------------- actions

@@ -4,50 +4,49 @@
              StartupUri="MainWindow.xaml">
     <Application.Resources>
 
-        <!-- Palette: Vice City nights -->
-        <LinearGradientBrush x:Key="BgBrush" StartPoint="0.5,0" EndPoint="0.5,1">
-            <GradientStop Color="#1C0729" Offset="0"/>
-            <GradientStop Color="#0C0514" Offset="0.6"/>
-            <GradientStop Color="#090410" Offset="1"/>
-        </LinearGradientBrush>
+        <!-- Palette: black room, hot-pink signage, violet dusk -->
+        <SolidColorBrush x:Key="BgBrush" Color="#0B0B0B"/>
         <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#FF2E9A" Offset="0"/>
-            <GradientStop Color="#B026FF" Offset="0.5"/>
-            <GradientStop Color="#2FF3E0" Offset="1"/>
+            <GradientStop Color="#FF7CC5" Offset="0"/>
+            <GradientStop Color="#F03F9E" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="SunsetGradient" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#FF2E9A" Offset="0"/>
-            <GradientStop Color="#FF8A3D" Offset="0.5"/>
-            <GradientStop Color="#2FF3E0" Offset="1"/>
+            <GradientStop Color="#FF6EC7" Offset="0"/>
+            <GradientStop Color="#C084FC" Offset="1"/>
         </LinearGradientBrush>
-        <SolidColorBrush x:Key="PanelBrush" Color="#190E26"/>
-        <SolidColorBrush x:Key="Panel2Brush" Color="#241535"/>
-        <SolidColorBrush x:Key="BorderBrush" Color="#3B2350"/>
-        <SolidColorBrush x:Key="TextBrush" Color="#F7EDFF"/>
-        <SolidColorBrush x:Key="MutedBrush" Color="#B9A0CC"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#FF2E9A"/>
-        <SolidColorBrush x:Key="Accent2Brush" Color="#2FF3E0"/>
+        <LinearGradientBrush x:Key="VioletGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#A855F7" Offset="0"/>
+            <GradientStop Color="#6D28D9" Offset="1"/>
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="PanelBrush" Color="#141414"/>
+        <SolidColorBrush x:Key="Panel2Brush" Color="#1C1C1C"/>
+        <SolidColorBrush x:Key="BorderBrush" Color="#262626"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#F5F2F8"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#9B95A3"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#FF5FB0"/>
+        <SolidColorBrush x:Key="Accent2Brush" Color="#C084FC"/>
         <SolidColorBrush x:Key="GoodBrush" Color="#4ADE80"/>
         <SolidColorBrush x:Key="WarnBrush" Color="#FFC145"/>
         <SolidColorBrush x:Key="BadBrush" Color="#FF607D"/>
         <SolidColorBrush x:Key="DiscordBrush" Color="#5865F2"/>
 
-        <!-- Type: condensed 80s display face, Segoe UI for body copy -->
+        <!-- Type: condensed display for titles, Segoe UI for copy, script for the wordmark -->
         <FontFamily x:Key="DisplayFont">Bahnschrift SemiCondensed, Bahnschrift, Segoe UI</FontFamily>
+        <FontFamily x:Key="ScriptFont">Segoe Script, Brush Script MT, Segoe UI</FontFamily>
+        <FontFamily x:Key="GlyphFont">Segoe MDL2 Assets</FontFamily>
 
         <LinearGradientBrush x:Key="CardGradient" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#231232" Offset="0"/>
-            <GradientStop Color="#170C23" Offset="1"/>
+            <GradientStop Color="#161616" Offset="0"/>
+            <GradientStop Color="#101010" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="SidebarGradient" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#170A26" Offset="0"/>
-            <GradientStop Color="#0C0616" Offset="1"/>
+            <GradientStop Color="#0D0D0D" Offset="0"/>
+            <GradientStop Color="#080808" Offset="1"/>
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="NeonTextGradient" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#FF9AD9" Offset="0"/>
-            <GradientStop Color="#FF2E9A" Offset="0.32"/>
-            <GradientStop Color="#FF8A3D" Offset="0.68"/>
-            <GradientStop Color="#2FF3E0" Offset="1"/>
+            <GradientStop Color="#FFD1EC" Offset="0"/>
+            <GradientStop Color="#FF6EC7" Offset="0.5"/>
+            <GradientStop Color="#C084FC" Offset="1"/>
         </LinearGradientBrush>
 
         <!-- Text -->
@@ -76,8 +75,8 @@
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="9"/>
-                            <Border x:Name="hover" Background="#FFFFFF" Opacity="0" CornerRadius="9"/>
+                                    CornerRadius="10"/>
+                            <Border x:Name="hover" Background="#FFFFFF" Opacity="0" CornerRadius="10"/>
                             <ContentPresenter Margin="{TemplateBinding Padding}"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -86,7 +85,7 @@
                             <!-- Plain setters, not storyboards: an interrupted hover animation used to
                                  leave the white overlay stuck on buttons the pointer had already left. -->
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="hover" Property="Opacity" Value="0.07"/>
+                                <Setter TargetName="hover" Property="Opacity" Value="0.08"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="hover" Property="Opacity" Value="0.16"/>
@@ -109,23 +108,32 @@
         </Style>
 
         <Style x:Key="CyanButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#0E7490"/>
+            <Setter Property="Background" Value="{StaticResource VioletGradient}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
         <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#7F1D1D"/>
-            <Setter Property="BorderBrush" Value="#B91C1C"/>
-            <Setter Property="Foreground" Value="#FEE2E2"/>
+            <Setter Property="Background" Value="#2A1218"/>
+            <Setter Property="BorderBrush" Value="#5B2233"/>
+            <Setter Property="Foreground" Value="#FFB4C6"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
         <Style x:Key="GhostButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Background" Value="#171717"/>
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+        </Style>
+
+        <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
         <Style x:Key="DiscordButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -136,15 +144,47 @@
             <Setter Property="Padding" Value="12,10"/>
         </Style>
 
+        <!-- Round floating action button (Discord) -->
+        <Style x:Key="FabButton" TargetType="Button">
+            <Setter Property="Width" Value="58"/>
+            <Setter Property="Height" Value="58"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="ring" CornerRadius="999" Margin="-6"
+                                    Background="{StaticResource AccentBrush}" Opacity="0.18"/>
+                            <Border CornerRadius="999" Background="{StaticResource AccentGradient}"
+                                    BorderBrush="#4DFFFFFF" BorderThickness="1">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <Border x:Name="hover" CornerRadius="999" Background="#FFFFFF" Opacity="0"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="hover" Property="Opacity" Value="0.12"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="hover" Property="Opacity" Value="0.2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="Padding" Value="10,10"/>
-            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="14,4"/>
+            <Setter Property="Margin" Value="2,0,2,0"/>
             <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
             <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
         </Style>
 
         <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -169,12 +209,12 @@
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="16"/>
-            <Setter Property="Padding" Value="16"/>
+            <Setter Property="Padding" Value="18"/>
         </Style>
 
         <!-- Download progress: a thin neon bar instead of the stock grey one -->
         <Style x:Key="UpdateProgress" TargetType="ProgressBar">
-            <Setter Property="Height" Value="9"/>
+            <Setter Property="Height" Value="8"/>
             <Setter Property="Foreground" Value="{StaticResource AccentGradient}"/>
             <Setter Property="Background" Value="{StaticResource Panel2Brush}"/>
             <Setter Property="Template">
@@ -199,6 +239,43 @@
             <Setter Property="CornerRadius" Value="17"/>
         </Style>
 
+        <!-- Slim dark scrollbars instead of the stock grey ones -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb MinHeight="28">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="#3A3A3A" CornerRadius="3" Margin="2,0,2,0"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+                                </Track.IncreaseRepeatButton>
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+                                </Track.DecreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="Height" Value="10"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- Inputs -->
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="{StaticResource Panel2Brush}"/>
@@ -213,7 +290,7 @@
         </Style>
 
         <Style x:Key="SectionLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Foreground" Value="#8A8493"/>
             <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
             <Setter Property="FontSize" Value="10.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -223,8 +300,8 @@
         <Style x:Key="PageTitle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
             <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
-            <Setter Property="FontSize" Value="27"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="30"/>
+            <Setter Property="FontWeight" Value="Bold"/>
         </Style>
 
     </Application.Resources>

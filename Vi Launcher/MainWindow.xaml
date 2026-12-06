@@ -1,7 +1,7 @@
 <Window x:Class="ViLauncher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Vi Launcher" Height="800" Width="1240" MinHeight="660" MinWidth="1060"
+        Title="Vi Launcher" Height="880" Width="1360" MinHeight="720" MinWidth="1120"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
         Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
         FontFamily="Segoe UI" FontSize="13" Icon="Assets/app.png"
@@ -26,334 +26,415 @@
         <Grid.RenderTransform>
             <TranslateTransform/>
         </Grid.RenderTransform>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="54"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="292"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
-        <Border Grid.RowSpan="2" Height="2" VerticalAlignment="Top" IsHitTestVisible="False"
-                Panel.ZIndex="10" Background="{StaticResource SunsetGradient}"/>
+        <!-- ===================== Sidebar: wordmark, search, project rail ===================== -->
+        <Border Grid.Column="0" Background="{StaticResource SidebarGradient}"
+                BorderBrush="#1B1B1B" BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-        <!-- ===== Title bar ===== -->
-        <Border Grid.Row="0" Background="#0E0518" BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="0,0,0,1" MouseLeftButtonDown="TitleBar_MouseDown">
-            <Grid Margin="14,0">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="36" Height="36" CornerRadius="18" Background="#05070C"
-                            BorderBrush="#2A3550" BorderThickness="1">
-                        <Border.Clip>
-                            <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17"/>
-                        </Border.Clip>
-                        <Image Source="Assets/app.png" Stretch="UniformToFill"/>
-                    </Border>
-                    <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="VI LAUNCHER" FontFamily="{StaticResource DisplayFont}"
-                                   FontSize="17" FontWeight="Bold"
-                                   Foreground="{StaticResource NeonTextGradient}"/>
-                        <TextBlock Text="VICE CITY NIGHTS · XBOX SERIES X|S"
-                                   FontFamily="{StaticResource DisplayFont}" FontSize="9.5"
-                                   Foreground="{StaticResource Accent2Brush}"/>
+                <Grid Grid.Row="0" Margin="20,18,16,8" Background="Transparent"
+                      MouseLeftButtonDown="TitleBar_MouseDown">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="VI" FontFamily="{StaticResource DisplayFont}" FontSize="24"
+                                   FontWeight="Bold" Foreground="White"/>
+                        <TextBlock Text="Launcher" FontFamily="{StaticResource ScriptFont}" FontSize="23"
+                                   FontStyle="Italic" Foreground="{StaticResource NeonTextGradient}"
+                                   Margin="3,-5,0,0"/>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
 
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button x:Name="MinButton" Style="{StaticResource IconButton}" Content="—" Click="Min_Click"/>
-                    <Button x:Name="CloseButton" Style="{StaticResource IconButton}" Content="✕"
-                            Click="Close_Click" Margin="4,0,0,0"/>
-                </StackPanel>
-            </Grid>
-        </Border>
+                <Border Grid.Row="1" Margin="16,6,16,18" Height="40" CornerRadius="11"
+                        Background="#171717" BorderBrush="#252525" BorderThickness="1">
+                    <Grid>
+                        <TextBlock Text="&#xE721;" FontFamily="{StaticResource GlyphFont}" FontSize="14"
+                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"
+                                   Margin="13,0,0,0"/>
+                        <TextBox x:Name="LibrarySearchBox" Background="Transparent" BorderThickness="0"
+                                 Padding="38,0,12,0" FontSize="12.5" VerticalContentAlignment="Center"
+                                 TextChanged="LibrarySearch_TextChanged"/>
+                        <TextBlock x:Name="LibrarySearchPlaceholder" Text="Search library" FontSize="12.5"
+                                   Foreground="#6E6878" VerticalAlignment="Center" Margin="38,0,0,0"
+                                   IsHitTestVisible="False"/>
+                    </Grid>
+                </Border>
 
-        <!-- ===== Body ===== -->
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="214"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+                <TextBlock Grid.Row="2" Text="ALL PROJECTS" Style="{StaticResource SectionLabel}"
+                           Margin="22,0,0,8"/>
 
-            <!-- Sidebar -->
-            <Border Grid.Column="0" Background="{StaticResource SidebarGradient}"
-                    BorderBrush="{StaticResource BorderBrush}"
-                    BorderThickness="0,0,1,0" Padding="12,16">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
+                <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled" Padding="8,0,8,8">
+                    <StackPanel x:Name="RunnerList"/>
+                </ScrollViewer>
 
-                    <StackPanel Grid.Row="0">
-                        <TextBlock Text="MAIN MENU" Style="{StaticResource SectionLabel}" Margin="12,2,0,10"/>
-                        <Button x:Name="NavHome" Style="{StaticResource NavButton}" Tag="home" Click="Nav_Click">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="3"/>
-                                    <ColumnDefinition Width="22"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Border x:Name="NavHomeBar" Grid.Column="0" Width="3" Height="14"
-                                        CornerRadius="2" Background="{StaticResource SunsetGradient}"
-                                        VerticalAlignment="Center" Opacity="0"/>
-                                <TextBlock Grid.Column="1" Text="⌂" FontFamily="Segoe UI Symbol" FontSize="14"
+                <Border Grid.Row="4" BorderBrush="#1B1B1B" BorderThickness="0,1,0,0" Padding="14,12,14,14">
+                    <StackPanel>
+                        <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Stretch"
+                                Padding="10,8" FontSize="12" Click="AddBuild_Click"
+                                ToolTip="Opens the launcher data folder: edit Data\runners.json and reload it from Settings.">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <TextBlock Text="+" FontFamily="{StaticResource DisplayFont}" FontSize="15"
+                                           FontWeight="Bold" VerticalAlignment="Center"/>
+                                <TextBlock Text="Add a build" FontSize="12" Margin="8,0,0,0"
                                            VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="Home" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Button>
-                        <Button x:Name="NavRunners" Style="{StaticResource NavButton}" Tag="runners" Click="Nav_Click">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="3"/>
-                                    <ColumnDefinition Width="22"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Border x:Name="NavRunnersBar" Grid.Column="0" Width="3" Height="14"
-                                        CornerRadius="2" Background="{StaticResource SunsetGradient}"
-                                        VerticalAlignment="Center" Opacity="0"/>
-                                <TextBlock Grid.Column="1" Text="▤" FontFamily="Segoe UI Symbol" FontSize="13"
-                                           VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="Runners" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Button>
-                        <Button x:Name="NavPorts" Style="{StaticResource NavButton}" Tag="ports" Click="Nav_Click"
-                                ToolTip="Community builds from Portwatch VI. Read-only list: nothing is downloaded or launched here.">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="3"/>
-                                    <ColumnDefinition Width="22"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Border x:Name="NavPortsBar" Grid.Column="0" Width="3" Height="14"
-                                        CornerRadius="2" Background="{StaticResource SunsetGradient}"
-                                        VerticalAlignment="Center" Opacity="0"/>
-                                <TextBlock Grid.Column="1" Text="◎" FontFamily="Segoe UI Symbol" FontSize="13"
-                                           VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="PortsWatching" VerticalAlignment="Center"/>
-                                    <Border x:Name="NavPortsBadge" Margin="6,0,0,0" VerticalAlignment="Center"
-                                            Background="{StaticResource AccentGradient}" CornerRadius="999"
-                                            Padding="7,1" Visibility="Collapsed">
-                                        <TextBlock x:Name="NavPortsBadgeText" Text="0"
-                                                   FontFamily="{StaticResource DisplayFont}" FontSize="9.5"
-                                                   FontWeight="Bold" Foreground="White"/>
-                                    </Border>
-                                </StackPanel>
-                            </Grid>
-                        </Button>
-                        <Button x:Name="NavSettings" Style="{StaticResource NavButton}" Tag="settings" Click="Nav_Click">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="3"/>
-                                    <ColumnDefinition Width="22"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Border x:Name="NavSettingsBar" Grid.Column="0" Width="3" Height="14"
-                                        CornerRadius="2" Background="{StaticResource SunsetGradient}"
-                                        VerticalAlignment="Center" Opacity="0"/>
-                                <TextBlock Grid.Column="1" Text="⚙" FontFamily="Segoe UI Symbol" FontSize="13"
-                                           VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="Settings" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Button>
-                    </StackPanel>
-
-                    <StackPanel Grid.Row="2">
-                        <Button x:Name="DiscordButton" Style="{StaticResource DiscordButton}"
-                                Content="Join our Discord" Click="Discord_Click" Margin="0,0,0,10"/>
-                        <Border Style="{StaticResource Card}" Padding="10">
-                            <StackPanel>
-                                <TextBlock Text="GAME EXE" Style="{StaticResource SectionLabel}"/>
-                                <TextBlock x:Name="SideGameExe" Text="not set" FontSize="11"
-                                           TextTrimming="CharacterEllipsis" Margin="0,5,0,0"/>
-                                <Button Style="{StaticResource GhostButton}" Content="Choose…" FontSize="11"
-                                        Padding="8,5" Margin="0,9,0,0" Click="HomeChooseGame_Click"/>
                             </StackPanel>
-                        </Border>
-                        <TextBlock Text="MIAMI · 1986   v1.5.1" FontFamily="{StaticResource DisplayFont}"
-                                   FontSize="9.5" Foreground="{StaticResource MutedBrush}" Margin="4,10,0,0"/>
+                        </Button>
+
+                        <TextBlock Text="GAME EXE" Style="{StaticResource SectionLabel}" Margin="2,14,0,4"/>
+                        <TextBlock x:Name="SideGameExe" Text="not set" FontSize="11" Foreground="#B9B3C2"
+                                   TextTrimming="CharacterEllipsis"/>
+
+                        <Grid Margin="2,12,2,0">
+                            <TextBlock Text="MIAMI · 1986" FontFamily="{StaticResource DisplayFont}"
+                                       FontSize="9.5" Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock Text="v1.5.1" FontFamily="{StaticResource DisplayFont}" FontSize="9.5"
+                                       Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right"/>
+                        </Grid>
+
                         <Button x:Name="SideUpdateButton" Style="{StaticResource AccentButton}"
                                 Content="Update Vi Launcher" FontSize="11" Padding="10,6"
-                                HorizontalAlignment="Left" Margin="4,8,0,0"
+                                HorizontalAlignment="Stretch" Margin="0,10,0,0"
                                 Visibility="Collapsed" Click="LauncherUpdate_Click"
                                 ToolTip="Downloads the newest Vi Launcher from GitHub and installs it over this one."/>
                     </StackPanel>
-                </Grid>
-            </Border>
+                </Border>
+            </Grid>
+        </Border>
 
-            <!-- Main -->
-            <Grid Grid.Column="1">
+        <!-- ===================== Main column ===================== -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="64"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Top nav + window controls -->
+            <Grid Grid.Row="0" Background="#0B0B0B" MouseLeftButtonDown="TitleBar_MouseDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                            Margin="0,0,8,0">
+                    <Button x:Name="NavHome" Style="{StaticResource NavButton}" Tag="home" Click="Nav_Click">
+                        <StackPanel>
+                            <TextBlock Text="BUILDS" HorizontalAlignment="Center"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <Border x:Name="NavHomeBar" Height="2" CornerRadius="2" Margin="0,7,0,0"
+                                    Background="{StaticResource AccentGradient}" Opacity="0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NavRunners" Style="{StaticResource NavButton}" Tag="runners" Click="Nav_Click">
+                        <StackPanel>
+                            <TextBlock Text="RUNNER" HorizontalAlignment="Center"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <Border x:Name="NavRunnersBar" Height="2" CornerRadius="2" Margin="0,7,0,0"
+                                    Background="{StaticResource AccentGradient}" Opacity="0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NavPorts" Style="{StaticResource NavButton}" Tag="ports" Click="Nav_Click"
+                            ToolTip="Community builds from Portwatch VI. Read-only: nothing is downloaded or launched here.">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <TextBlock Text="PORTWATCH"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                <Border x:Name="NavPortsBadge" Margin="6,0,0,0" VerticalAlignment="Center"
+                                        Background="{StaticResource AccentGradient}" CornerRadius="999"
+                                        Padding="7,1" Visibility="Collapsed">
+                                    <TextBlock x:Name="NavPortsBadgeText" Text="0" FontSize="9.5"
+                                               FontFamily="{StaticResource DisplayFont}" FontWeight="Bold"
+                                               Foreground="White"/>
+                                </Border>
+                            </StackPanel>
+                            <Border x:Name="NavPortsBar" Height="2" CornerRadius="2" Margin="0,7,0,0"
+                                    Background="{StaticResource AccentGradient}" Opacity="0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NavSettings" Style="{StaticResource NavButton}" Tag="settings" Click="Nav_Click">
+                        <StackPanel>
+                            <TextBlock Text="SETTINGS" HorizontalAlignment="Center"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <Border x:Name="NavSettingsBar" Height="2" CornerRadius="2" Margin="0,7,0,0"
+                                    Background="{StaticResource AccentGradient}" Opacity="0"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Border Width="1" Background="#1F1F1F" Margin="14,20,6,20"/>
+
+                    <Button x:Name="MinButton" Style="{StaticResource IconButton}" Click="Min_Click"
+                            ToolTip="Minimize">
+                        <TextBlock Text="&#xE921;" FontFamily="{StaticResource GlyphFont}" FontSize="10"
+                                   Foreground="{StaticResource MutedBrush}"/>
+                    </Button>
+                    <Button x:Name="MaxButton" Style="{StaticResource IconButton}" Click="Max_Click"
+                            ToolTip="Maximize">
+                        <TextBlock Text="&#xE922;" FontFamily="{StaticResource GlyphFont}" FontSize="10"
+                                   Foreground="{StaticResource MutedBrush}"/>
+                    </Button>
+                    <Button x:Name="CloseButton" Style="{StaticResource IconButton}" Click="Close_Click"
+                            ToolTip="Close">
+                        <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource GlyphFont}" FontSize="10"
+                                   Foreground="{StaticResource MutedBrush}"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Pages + console -->
+            <Grid Grid.Row="1">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
-                    <RowDefinition Height="186"/>
+                    <RowDefinition Height="142"/>
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" Margin="18,16,18,12">
+                <Grid Grid.Row="0" Margin="20,8,20,12">
 
-                    <!-- Home page -->
-                    <Grid x:Name="HomePage">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
+                    <!-- ============================ BUILDS (hero) ============================ -->
+                    <ScrollViewer x:Name="HomePage" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,4,8">
 
-                        <!-- Sunset glow behind the page -->
-                        <Grid Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True">
-                            <Ellipse Width="560" Height="560" HorizontalAlignment="Left"
-                                     VerticalAlignment="Top" Margin="-200,-250,0,0">
-                                <Ellipse.Fill>
-                                    <RadialGradientBrush>
-                                        <GradientStop Color="#66FF2E9A" Offset="0"/>
-                                        <GradientStop Color="#00FF2E9A" Offset="1"/>
-                                    </RadialGradientBrush>
-                                </Ellipse.Fill>
-                            </Ellipse>
-                            <Ellipse Width="520" Height="520" HorizontalAlignment="Right"
-                                     VerticalAlignment="Bottom" Margin="0,0,-220,-260">
-                                <Ellipse.Fill>
-                                    <RadialGradientBrush>
-                                        <GradientStop Color="#3D2FF3E0" Offset="0"/>
-                                        <GradientStop Color="#002FF3E0" Offset="1"/>
-                                    </RadialGradientBrush>
-                                </Ellipse.Fill>
-                            </Ellipse>
-                        </Grid>
+                            <Border CornerRadius="20" Height="510" Margin="0,0,0,0" ClipToBounds="True">
+                                <Border.Background>
+                                    <SolidColorBrush Color="#0B0B0B"/>
+                                </Border.Background>
+                                <Grid>
+                                    <Border>
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#1A0F1C" Offset="0"/>
+                                                <GradientStop Color="#0F0A14" Offset="0.5"/>
+                                                <GradientStop Color="#0B0B0B" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Image Source="Assets/hero.jpg" Stretch="Uniform" Height="510"
+                                           HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                    <Border HorizontalAlignment="Right" Width="440">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#FF0B0B0B" Offset="0"/>
+                                                <GradientStop Color="#E60B0B0B" Offset="0.32"/>
+                                                <GradientStop Color="#990B0B0B" Offset="0.62"/>
+                                                <GradientStop Color="#000B0B0B" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <!-- Legibility overlays: dusk at the bottom, shadow on the left -->
+                                    <Border CornerRadius="20">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#00000000" Offset="0.28"/>
+                                                <GradientStop Color="#CC0B0B0B" Offset="0.72"/>
+                                                <GradientStop Color="#FA0B0B0B" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Border CornerRadius="20">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#A60B0B0B" Offset="0"/>
+                                                <GradientStop Color="#400B0B0B" Offset="0.45"/>
+                                                <GradientStop Color="#000B0B0B" Offset="0.75"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
 
-                        <StackPanel Grid.Row="0" Margin="0,0,0,14">
-                            <TextBlock Text="HOME" Style="{StaticResource PageTitle}"/>
-                            <TextBlock Text="Pick a runner, install it once, then press Play. Play installs it for you when it is missing."
-                                       Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                        </StackPanel>
-
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1.5*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-
-                                <Border Grid.Column="0" Style="{StaticResource HeroCard}" Margin="0,0,12,0"
-                                        VerticalAlignment="Top">
-                                  <Border Style="{StaticResource Card}" Padding="18" BorderThickness="0">
-                                    <StackPanel>
-                                        <Border Height="3" CornerRadius="2" Margin="0,0,0,14"
-                                                Background="{StaticResource SunsetGradient}"/>
-                                        <TextBlock Text="CURRENT RUNNER" Style="{StaticResource SectionLabel}"/>
-                                        <TextBlock x:Name="HomeRunnerName" Text="—" FontSize="26" FontWeight="SemiBold"
-                                                   Margin="0,8,0,0" TextWrapping="Wrap"/>
-                                        <TextBlock x:Name="HomeRunnerNote" Text="" Foreground="{StaticResource MutedBrush}"
-                                                   TextWrapping="Wrap" Margin="0,6,0,0" MaxWidth="560"
-                                                   HorizontalAlignment="Left"/>
-                                        <Border x:Name="HomeStatusPill" CornerRadius="999" Background="#1B2433"
-                                                Padding="10,4" HorizontalAlignment="Left" Margin="0,12,0,0">
-                                            <TextBlock x:Name="HomeStatusText" Text="not installed" FontSize="11"
-                                                       Foreground="{StaticResource MutedBrush}"/>
+                                    <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Left"
+                                                Margin="34,0,34,26" MaxWidth="560">
+                                        <Border Width="52" Height="52" CornerRadius="14" HorizontalAlignment="Left">
+                                            <Border.Background>
+                                                <ImageBrush ImageSource="Assets/app.png" Stretch="UniformToFill"/>
+                                            </Border.Background>
                                         </Border>
 
-                                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                                        <TextBlock x:Name="HomeRunnerName" Text="—"
+                                                   FontFamily="{StaticResource DisplayFont}" FontSize="42"
+                                                   FontWeight="Bold" Margin="0,14,0,0"
+                                                   TextTrimming="CharacterEllipsis"/>
+
+                                        <TextBlock x:Name="HomeRunnerNote" Text="" FontSize="13"
+                                                   Foreground="#DCD6E4" TextWrapping="Wrap"
+                                                   MaxWidth="560" HorizontalAlignment="Left"
+                                                   Margin="0,8,0,0"/>
+
+                                        <WrapPanel Orientation="Horizontal" Margin="2,18,0,0">
                                             <Button x:Name="HomePlayButton" Style="{StaticResource AccentButton}"
-                                                    Content="▶  PLAY" Padding="30,11" Click="HomePlay_Click"
-                                                    FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="Bold"
+                                                    Padding="34,11" FontFamily="{StaticResource DisplayFont}"
+                                                    FontSize="15" FontWeight="Bold" Click="HomePlay_Click"
                                                     ToolTip="Installs the selected runner first when it is missing, then starts it with your game.">
                                                 <Button.Effect>
-                                                    <DropShadowEffect x:Name="PlayGlow" Color="#FF2E9A"
-                                                                      BlurRadius="28" ShadowDepth="0" Opacity="0.45"/>
+                                                    <DropShadowEffect x:Name="PlayGlow" Color="#FF3F9E"
+                                                                      BlurRadius="26" ShadowDepth="0" Opacity="0.45"/>
                                                 </Button.Effect>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="&#xE768;" FontFamily="{StaticResource GlyphFont}"
+                                                               FontSize="13" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="PLAY" Margin="9,0,0,0" FontSize="15"
+                                                               FontWeight="Bold"
+                                                               FontFamily="{StaticResource DisplayFont}"/>
+                                                </StackPanel>
                                             </Button>
-                                            <Button x:Name="HomeSeriesXButton" Style="{StaticResource AccentButton}"
-                                                    Content="SERIES X" Padding="20,11" Click="HomeSeriesX_Click"
+                                            <Button x:Name="HomeSeriesXButton" Style="{StaticResource GhostButton}"
+                                                    Content="SERIES X" Padding="18,11" Margin="10,0,0,0"
                                                     FontFamily="{StaticResource DisplayFont}" FontSize="12"
-                                                    Visibility="Collapsed"
+                                                    Visibility="Collapsed" Click="HomeSeriesX_Click"
                                                     ToolTip="Starts series-x.cmd: the game runs as an Xbox Series X."/>
-                                            <Button x:Name="HomeSeriesSButton" Style="{StaticResource AccentButton}"
-                                                    Content="SERIES S" Padding="20,11" Click="HomeSeriesS_Click"
+                                            <Button x:Name="HomeSeriesSButton" Style="{StaticResource GhostButton}"
+                                                    Content="SERIES S" Padding="18,11" Margin="8,0,0,0"
                                                     FontFamily="{StaticResource DisplayFont}" FontSize="12"
-                                                    Visibility="Collapsed" Margin="8,0,0,0"
+                                                    Visibility="Collapsed" Click="HomeSeriesS_Click"
                                                     ToolTip="Starts series-s.cmd: the game runs as an Xbox Series S (better for 6–12 GB cards)."/>
                                             <Button x:Name="HomeStopButton" Style="{StaticResource DangerButton}"
-                                                    Content="STOP" Padding="24,11" Click="HomeStop_Click"
+                                                    Content="STOP" Padding="22,11" Margin="8,0,0,0"
                                                     FontFamily="{StaticResource DisplayFont}" FontSize="12"
-                                                    Visibility="Collapsed" Margin="8,0,0,0"
+                                                    Visibility="Collapsed" Click="HomeStop_Click"
                                                     ToolTip="Stops the runner and the game."/>
                                             <Button Style="{StaticResource GhostButton}" Content="Choose game exe"
-                                                    Padding="14,11" Margin="8,0,0,0" Click="HomeChooseGame_Click"
+                                                    Padding="16,11" Margin="8,0,0,0" Click="HomeChooseGame_Click"
                                                     ToolTip="The game executable the runner should start."/>
-                                        </StackPanel>
+                                        </WrapPanel>
+
+                                        <Border x:Name="HomeStatusPill" CornerRadius="999" Background="#26FFFFFF"
+                                                Padding="12,5" HorizontalAlignment="Left" Margin="2,16,0,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="7" Height="7" Fill="{StaticResource AccentBrush}"
+                                                         VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                                <TextBlock x:Name="HomeStatusText" Text="not installed"
+                                                           FontSize="11.5" FontWeight="SemiBold"
+                                                           Foreground="#F0EAF5"/>
+                                            </StackPanel>
+                                        </Border>
                                         <TextBlock x:Name="HomeHint" Text="" FontSize="11"
-                                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                                   Margin="0,10,0,0" MaxWidth="560"/>
+                                                   Foreground="#B7B1C0" Margin="2,10,0,0"
+                                                   TextWrapping="Wrap"/>
 
-                                        <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,18,0,14"/>
+                                        <StackPanel Orientation="Horizontal" Margin="2,18,0,0">
+                                            <StackPanel>
+                                                <TextBlock x:Name="HomeInstalledValue" Text="0/0"
+                                                           FontFamily="{StaticResource DisplayFont}"
+                                                           FontSize="20" FontWeight="Bold"/>
+                                                <TextBlock Text="RUNNERS INSTALLED" Style="{StaticResource SectionLabel}"
+                                                           FontSize="9.5" Margin="0,2,0,0"/>
+                                            </StackPanel>
 
-                                        <TextBlock Text="YOUR PORT" Style="{StaticResource SectionLabel}"/>
-                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                            <TextBlock x:Name="HomePickName" Text="not picked yet" FontSize="15"
-                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                            <Border x:Name="HomePickPill" CornerRadius="999" Background="#1B2433"
-                                                    Padding="9,2" Margin="8,1,0,0" VerticalAlignment="Center">
-                                                <TextBlock x:Name="HomePickScore" Text="—" FontSize="10.5"
-                                                           Foreground="{StaticResource MutedBrush}"/>
-                                            </Border>
+                                            <Border Width="1" Background="#33FFFFFF" Margin="20,4,20,4"/>
+
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock x:Name="HomePickName" Text="not picked yet"
+                                                               FontFamily="{StaticResource DisplayFont}"
+                                                               FontSize="20" FontWeight="Bold"
+                                                               TextTrimming="CharacterEllipsis" MaxWidth="240"/>
+                                                    <Border x:Name="HomePickPill" CornerRadius="999"
+                                                            Background="#26FFFFFF" Padding="8,2"
+                                                            Margin="8,2,0,0" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="HomePickScore" Text="—" FontSize="10.5"
+                                                                   Foreground="#E9E3F0"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Text="YOUR PORT" Style="{StaticResource SectionLabel}"
+                                                           FontSize="9.5" Margin="0,2,0,0"/>
+                                            </StackPanel>
                                         </StackPanel>
-                                        <TextBlock x:Name="HomePickDetail" FontSize="11" TextWrapping="Wrap"
-                                                   Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
-                                        <Button Style="{StaticResource GhostButton}" Content="Browse ports"
-                                                Padding="12,7" Margin="0,10,0,0" HorizontalAlignment="Left"
-                                                Click="BrowsePorts_Click"/>
-                                    </StackPanel>
-                                  </Border>
-                                </Border>
 
-                                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="12,0,0,0"
-                                        VerticalAlignment="Top">
+                                        <TextBlock x:Name="HomePickDetail" FontSize="11" Foreground="#B7B1C0"
+                                                   TextWrapping="Wrap" Margin="2,10,0,0" MaxWidth="560"/>
+
+                                        <StackPanel Orientation="Horizontal" Margin="2,14,0,0">
+                                            <TextBlock Text="Launcher data:" FontSize="11"
+                                                       Foreground="#8A8493" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="HomeDataPath" Text="" FontSize="11"
+                                                       Foreground="#B7B1C0" MaxWidth="300"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                       Margin="5,0,0,0"/>
+                                            <Button Content="Change" Style="{StaticResource LinkButton}"
+                                                    Margin="10,0,0,0" Click="OpenSettings_Click"
+                                                    ToolTip="Opens Settings."/>
+                                            <Button Content="Open folder" Style="{StaticResource LinkButton}"
+                                                    Margin="10,0,0,0" Click="OpenDataFolder_Click"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- Community floating button -->
+                                    <Button x:Name="DiscordButton" Style="{StaticResource FabButton}"
+                                            VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                                            Margin="0,0,26,24" Click="Discord_Click"
+                                            ToolTip="Join the Vi Launcher Discord (opens in your browser).">
+                                        <TextBlock Text="&#xE8BD;" FontFamily="{StaticResource GlyphFont}"
+                                                   FontSize="22" Foreground="White"/>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <!-- Game paths + the port picker -->
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.15*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Style="{StaticResource Card}" Padding="18">
                                     <StackPanel>
-                                        <TextBlock Text="STATUS" Style="{StaticResource SectionLabel}"/>
-                                        <TextBlock Text="Runners installed" Foreground="{StaticResource MutedBrush}"
-                                                   Margin="0,14,0,2" FontSize="11"/>
-                                        <TextBlock x:Name="HomeInstalledValue" Text="0/0" FontSize="18"
-                                                   FontWeight="SemiBold"/>
+                                        <TextBlock Text="GAME" Style="{StaticResource SectionLabel}"/>
 
-                                        <TextBlock Text="Game folder" Foreground="{StaticResource MutedBrush}"
-                                                   Margin="0,14,0,2" FontSize="11"/>
-                                        <TextBlock x:Name="HomeGameFolder" Text="not set" FontSize="12"
+                                        <TextBlock Text="Folder" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                                   Margin="0,12,0,3"/>
+                                        <TextBlock x:Name="HomeGameFolder" Text="not set" FontSize="12.5"
                                                    TextTrimming="CharacterEllipsis"/>
 
-                                        <TextBlock Text="Game exe" Foreground="{StaticResource MutedBrush}"
-                                                   Margin="0,12,0,2" FontSize="11"/>
-                                        <TextBlock x:Name="HomeGameExe" Text="not set" FontSize="12"
+                                        <TextBlock Text="Executable" FontSize="11"
+                                                   Foreground="{StaticResource MutedBrush}" Margin="0,10,0,3"/>
+                                        <TextBlock x:Name="HomeGameExe" Text="not set" FontSize="12.5"
                                                    TextTrimming="CharacterEllipsis"/>
 
-                                        <Button Style="{StaticResource GhostButton}" Content="Open launcher data folder"
-                                                Margin="0,18,0,0" Click="OpenDataFolder_Click"/>
+                                        <WrapPanel Margin="0,14,0,0">
+                                            <Button Style="{StaticResource GhostButton}" Content="Game folder"
+                                                    Padding="12,7" FontSize="12" Click="BrowseGameFolder_Click"/>
+                                            <Button Style="{StaticResource GhostButton}" Content="Game exe"
+                                                    Padding="12,7" FontSize="12" Margin="8,0,0,0"
+                                                    Click="HomeChooseGame_Click"/>
+                                            <Button Style="{StaticResource GhostButton}" Content="Runner files"
+                                                    Padding="12,7" FontSize="12" Margin="8,0,0,0"
+                                                    Click="OpenDataFolder_Click"/>
+                                        </WrapPanel>
                                     </StackPanel>
                                 </Border>
 
-                                <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Card}" Margin="0,14,0,0">
+                                <Border Grid.Column="1" Style="{StaticResource Card}" Margin="12,0,0,0" Padding="18">
                                     <StackPanel>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                                 <TextBlock Text="CHOOSE YOUR PORT" Style="{StaticResource SectionLabel}"/>
-                                                <TextBlock Text="Every build on Portwatch VI, best first. Click one to make it yours."
+                                                <TextBlock Text="Everything on Portwatch VI, best first. Click one to make it yours."
                                                            FontSize="11" Foreground="{StaticResource MutedBrush}"
-                                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                                           TextWrapping="Wrap" Margin="0,4,0,0"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Top">
                                                 <Button x:Name="HomePortsRefreshButton" Style="{StaticResource GhostButton}"
-                                                        Content="Refresh" Padding="10,5" Click="HomePortsRefresh_Click"/>
+                                                        Content="Refresh" Padding="10,5" FontSize="12"
+                                                        Click="HomePortsRefresh_Click"/>
                                                 <TextBlock x:Name="HomePortsUpdated" Text="not loaded" FontSize="10.5"
                                                            Foreground="{StaticResource MutedBrush}"
                                                            HorizontalAlignment="Right" Margin="0,6,0,0"/>
                                             </StackPanel>
                                         </Grid>
 
-                                        <ScrollViewer MaxHeight="232" Margin="0,10,0,0"
+                                        <ScrollViewer MaxHeight="168" Margin="0,10,0,0"
                                                       VerticalScrollBarVisibility="Auto"
                                                       HorizontalScrollBarVisibility="Disabled">
                                             <StackPanel x:Name="HomePortList">
@@ -377,134 +458,131 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                                 <Button x:Name="HomePortRepoButton" Style="{StaticResource GhostButton}"
-                                                        Content="Open repo" Padding="10,5" Click="HomePortOpenRepo_Click"/>
-                                                <Button Style="{StaticResource GhostButton}" Content="PortsWatching"
-                                                        Padding="10,5" Margin="8,0,0,0" Click="BrowsePorts_Click"/>
+                                                        Content="Open repo" Padding="10,5" FontSize="12"
+                                                        Click="HomePortOpenRepo_Click"/>
+                                                <Button Style="{StaticResource GhostButton}" Content="Portwatch"
+                                                        Padding="10,5" FontSize="12" Margin="8,0,0,0"
+                                                        Click="BrowsePorts_Click"/>
                                             </StackPanel>
                                         </Grid>
                                     </StackPanel>
                                 </Border>
                             </Grid>
-                        </ScrollViewer>
-                    </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
 
-                    <!-- Runners page -->
+                    <!-- ============================ RUNNER detail ============================ -->
                     <Grid x:Name="RunnersPage" Visibility="Collapsed">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="288"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <Grid Grid.Column="0" Margin="0,0,14,0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-
-                            <StackPanel Grid.Row="0" Margin="0,0,0,12">
-                                <TextBlock Text="RUNNERS" Style="{StaticResource PageTitle}"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,4,4,10">
+                                <TextBlock Text="RUNNER" Style="{StaticResource PageTitle}"/>
                                 <TextBlock x:Name="RunnerSubtitle" Text="Built from source on your PC."
-                                           Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,4,0,0"
-                                           TextWrapping="Wrap"/>
-                            </StackPanel>
+                                           Foreground="{StaticResource MutedBrush}" FontSize="12"
+                                           Margin="0,4,0,16" TextWrapping="Wrap"/>
 
-                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel x:Name="RunnerList"/>
-                            </ScrollViewer>
-                        </Grid>
+                                <Border Style="{StaticResource Card}" Padding="20">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                                <TextBlock x:Name="DetailName" Text="—"
+                                                           FontFamily="{StaticResource DisplayFont}"
+                                                           FontSize="26" FontWeight="Bold"/>
+                                                <TextBlock x:Name="DetailRepo" Text="" FontSize="11"
+                                                           Foreground="{StaticResource MutedBrush}"
+                                                           Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                            <Border Grid.Column="1" x:Name="DetailStatusPill" CornerRadius="999"
+                                                    Background="#202020" Padding="11,5" VerticalAlignment="Top">
+                                                <TextBlock x:Name="DetailStatusText" Text="not installed"
+                                                           FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                                            </Border>
+                                        </Grid>
 
-                        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock x:Name="DetailName" Text="—" FontSize="22" FontWeight="SemiBold"/>
-                                            <TextBlock x:Name="DetailRepo" Text="" FontSize="11"
-                                                       Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"
-                                                       TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="DetailNotes" Text=""
+                                                   Foreground="{StaticResource MutedBrush}"
+                                                   TextWrapping="Wrap" Margin="0,12,0,0"/>
+
+                                        <WrapPanel Margin="0,18,0,0">
+                                            <Button x:Name="DetailInstallButton" Style="{StaticResource AccentButton}"
+                                                    Content="Install" Click="DetailInstall_Click"
+                                                    ToolTip="Downloads the newest GitHub release, or clones and builds the source when there is no release."/>
+                                            <Button x:Name="DetailCheckButton" Style="{StaticResource GhostButton}"
+                                                    Content="Check for updates" Margin="8,0,0,0"
+                                                    Click="DetailCheck_Click"
+                                                    ToolTip="Compares the installed version with the repository."/>
+                                            <Button x:Name="DetailLaunchButton" Style="{StaticResource CyanButton}"
+                                                    Content="Launch game" Margin="8,0,0,0" Click="DetailLaunch_Click"
+                                                    ToolTip="Starts the runner with your game executable."/>
+                                            <Button x:Name="DetailSeriesXButton" Style="{StaticResource CyanButton}"
+                                                    Content="Launch · Series X" Margin="8,0,0,0"
+                                                    Click="DetailSeriesX_Click" Visibility="Collapsed"
+                                                    ToolTip="Starts series-x.cmd: the game runs as an Xbox Series X."/>
+                                            <Button x:Name="DetailSeriesSButton" Style="{StaticResource CyanButton}"
+                                                    Content="Launch · Series S" Margin="8,0,0,0"
+                                                    Click="DetailSeriesS_Click" Visibility="Collapsed"
+                                                    ToolTip="Starts series-s.cmd: the game runs as an Xbox Series S."/>
+                                            <Button x:Name="DetailStopButton" Style="{StaticResource DangerButton}"
+                                                    Content="Stop game" Margin="8,0,0,0" Click="DetailStop_Click"
+                                                    Visibility="Collapsed" ToolTip="Stops the runner and the game."/>
+                                            <Button x:Name="DetailCancelButton" Style="{StaticResource GhostButton}"
+                                                    Content="Cancel" Margin="8,0,0,0" Click="DetailCancel_Click"
+                                                    Visibility="Collapsed" ToolTip="Stops the running install or update."/>
+                                            <Button x:Name="DetailDeleteButton" Style="{StaticResource DangerButton}"
+                                                    Content="Delete" Margin="8,0,0,0" Click="DetailDelete_Click"
+                                                    ToolTip="Removes the installed files. The card stays, so you can install it again."/>
+                                        </WrapPanel>
+
+                                        <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,20,0,18"/>
+
+                                        <TextBlock Text="CONSOLE MODE · WHAT THE GAME SEES"
+                                                   Style="{StaticResource SectionLabel}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <Button x:Name="SegConsoleX" Style="{StaticResource GhostButton}"
+                                                    Content="Series X" Tag="x" Padding="14,6" Margin="0,0,8,0"
+                                                    Click="SegConsole_Click"
+                                                    ToolTip="The runner tells the game it is running on an Xbox Series X."/>
+                                            <Button x:Name="SegConsoleS" Style="{StaticResource GhostButton}"
+                                                    Content="Series S" Tag="s" Padding="14,6" Margin="0,0,8,0"
+                                                    Click="SegConsole_Click"
+                                                    ToolTip="The runner tells the game it is running on an Xbox Series S."/>
+                                            <Button x:Name="SegConsoleOff" Style="{StaticResource GhostButton}"
+                                                    Content="Off" Tag="off" Padding="14,6" Click="SegConsole_Click"
+                                                    ToolTip="No console switch is passed."/>
                                         </StackPanel>
-                                        <Border Grid.Column="1" x:Name="DetailStatusPill" CornerRadius="999"
-                                                Background="#1B2433" Padding="10,4" VerticalAlignment="Top">
-                                            <TextBlock x:Name="DetailStatusText" Text="not installed" FontSize="11"
-                                                       Foreground="{StaticResource MutedBrush}"/>
-                                        </Border>
-                                    </Grid>
+                                        <TextBlock x:Name="ConsoleNote"
+                                                   Text="Passed to the runner as a command-line switch."
+                                                   FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                                   Margin="0,8,0,0"/>
 
-                                    <TextBlock x:Name="DetailNotes" Text="" Foreground="{StaticResource MutedBrush}"
-                                               TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                        <TextBlock Text="GRAPHICS CARD PROFILE" Style="{StaticResource SectionLabel}"
+                                                   Margin="0,18,0,0"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <Button x:Name="GpuAmdButton" Style="{StaticResource GhostButton}"
+                                                    Content="AMD" Tag="amd" Padding="14,6" Margin="0,0,8,0"
+                                                    Click="SegGpu_Click"/>
+                                            <Button x:Name="GpuNvidiaButton" Style="{StaticResource GhostButton}"
+                                                    Content="Nvidia" Tag="nvidia" Padding="14,6" Margin="0,0,8,0"
+                                                    Click="SegGpu_Click"/>
+                                            <Button x:Name="GpuOffButton" Style="{StaticResource GhostButton}"
+                                                    Content="Off" Tag="off" Padding="14,6" Click="SegGpu_Click"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="GpuNote" Text="" FontSize="11"
+                                                   Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
 
-                                    <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
-                                        <Button x:Name="DetailInstallButton" Style="{StaticResource AccentButton}"
-                                                Content="Install" Click="DetailInstall_Click"
-                                                ToolTip="Downloads the newest GitHub release, or clones and builds the source when there is no release."/>
-                                        <Button x:Name="DetailCheckButton" Style="{StaticResource GhostButton}"
-                                                Content="Check for updates" Margin="8,0,0,0" Click="DetailCheck_Click"
-                                                ToolTip="Compares the installed version with the repository."/>
-                                        <Button x:Name="DetailLaunchButton" Style="{StaticResource CyanButton}"
-                                                Content="Launch game" Margin="8,0,0,0" Click="DetailLaunch_Click"
-                                                ToolTip="Starts the runner with your game executable."/>
-                                        <Button x:Name="DetailSeriesXButton" Style="{StaticResource CyanButton}"
-                                                Content="Launch · Series X" Margin="8,0,0,0"
-                                                Click="DetailSeriesX_Click" Visibility="Collapsed"
-                                                ToolTip="Starts series-x.cmd: the game runs as an Xbox Series X."/>
-                                        <Button x:Name="DetailSeriesSButton" Style="{StaticResource CyanButton}"
-                                                Content="Launch · Series S" Margin="8,0,0,0"
-                                                Click="DetailSeriesS_Click" Visibility="Collapsed"
-                                                ToolTip="Starts series-s.cmd: the game runs as an Xbox Series S."/>
-                                        <Button x:Name="DetailStopButton" Style="{StaticResource DangerButton}"
-                                                Content="Stop game" Margin="8,0,0,0" Click="DetailStop_Click"
-                                                Visibility="Collapsed" ToolTip="Stops the runner and the game."/>
-                                        <Button x:Name="DetailCancelButton" Style="{StaticResource GhostButton}"
-                                                Content="Cancel" Margin="8,0,0,0" Click="DetailCancel_Click"
-                                                Visibility="Collapsed" ToolTip="Stops the running install or update."/>
-                                        <Button x:Name="DetailDeleteButton" Style="{StaticResource DangerButton}"
-                                                Content="Delete" Margin="8,0,0,0" Click="DetailDelete_Click"
-                                                ToolTip="Removes the installed files. The card stays, so you can install it again."/>
+                                        <Button x:Name="RecButton" Style="{StaticResource GhostButton}"
+                                                Content="Recommended: ON" HorizontalAlignment="Left"
+                                                Margin="0,16,0,0" Click="Rec_Click"/>
                                     </StackPanel>
-
-                                    <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,20,0,18"/>
-
-                                    <TextBlock Text="CONSOLE MODE · WHAT THE GAME SEES" Style="{StaticResource SectionLabel}"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                        <Button x:Name="SegConsoleX" Style="{StaticResource GhostButton}" Content="Series X"
-                                                Tag="x" Padding="12,6" Margin="0,0,8,0" Click="SegConsole_Click"
-                                                ToolTip="The runner tells the game it is running on an Xbox Series X."/>
-                                        <Button x:Name="SegConsoleS" Style="{StaticResource GhostButton}" Content="Series S"
-                                                Tag="s" Padding="12,6" Margin="0,0,8,0" Click="SegConsole_Click"
-                                                ToolTip="The runner tells the game it is running on an Xbox Series S."/>
-                                        <Button x:Name="SegConsoleOff" Style="{StaticResource GhostButton}" Content="Off"
-                                                Tag="off" Padding="12,6" Click="SegConsole_Click"
-                                                ToolTip="No console switch is passed."/>
-                                    </StackPanel>
-                                    <TextBlock x:Name="ConsoleNote" Text="Passed to the runner as a command-line switch."
-                                               FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
-
-                                    <TextBlock Text="GRAPHICS CARD PROFILE" Style="{StaticResource SectionLabel}" Margin="0,18,0,0"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                        <Button x:Name="GpuAmdButton" Style="{StaticResource GhostButton}" Content="AMD"
-                                                Tag="amd" Padding="12,6" Margin="0,0,8,0" Click="SegGpu_Click"/>
-                                        <Button x:Name="GpuNvidiaButton" Style="{StaticResource GhostButton}" Content="Nvidia"
-                                                Tag="nvidia" Padding="12,6" Margin="0,0,8,0" Click="SegGpu_Click"/>
-                                        <Button x:Name="GpuOffButton" Style="{StaticResource GhostButton}" Content="Off"
-                                                Tag="off" Padding="12,6" Click="SegGpu_Click"/>
-                                    </StackPanel>
-                                    <TextBlock x:Name="GpuNote" Text="" FontSize="11"
-                                               Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
-
-                                    <Button x:Name="RecButton" Style="{StaticResource GhostButton}"
-                                            Content="Recommended: ON" HorizontalAlignment="Left"
-                                            Margin="0,16,0,0" Click="Rec_Click"/>
-                                </StackPanel>
-                            </Border>
+                                </Border>
+                            </StackPanel>
                         </ScrollViewer>
                     </Grid>
 
-                    <!-- PortsWatching page -->
+                    <!-- ============================ PORTWATCH ============================ -->
                     <Grid x:Name="PortsPage" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -512,35 +590,59 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="0,0,0,14">
+                        <Border Grid.Row="0" CornerRadius="18" Height="150" Margin="0,0,0,14">
+                            <Border.Background>
+                                <ImageBrush ImageSource="Assets/promo.jpg" Stretch="UniformToFill"
+                                            AlignmentX="Right"/>
+                            </Border.Background>
+                            <Grid>
+                                <Border CornerRadius="18">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#F70B0B0B" Offset="0"/>
+                                            <GradientStop Color="#E00B0B0B" Offset="0.42"/>
+                                            <GradientStop Color="#730B0B0B" Offset="0.72"/>
+                                            <GradientStop Color="#400B0B0B" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center" Margin="26,0">
+                                    <TextBlock Text="PORTWATCH" Style="{StaticResource PageTitle}" FontSize="34"/>
+                                    <TextBlock Text="Every community build from Portwatch VI, scored by the people testing it."
+                                               Foreground="#DCD6E4" Margin="0,4,0,0" TextWrapping="Wrap"
+                                               MaxWidth="520"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Grid Grid.Row="1" Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                                <TextBlock Text="PORTSWATCHING" Style="{StaticResource PageTitle}"/>
-                                <TextBlock Text="Every community build from Portwatch VI. Pick the one you want to follow — this page only reads the feed."
-                                           Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock x:Name="PortsTotalsText" Text="" FontSize="11.5"
+                                           Foreground="{StaticResource MutedBrush}"/>
                             </StackPanel>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Top">
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                     <Button x:Name="PortsRefreshButton" Style="{StaticResource GhostButton}"
-                                            Content="Refresh" Click="PortsRefresh_Click"/>
+                                            Content="Refresh" FontSize="12" Padding="12,7"
+                                            Click="PortsRefresh_Click"/>
                                     <Button Style="{StaticResource GhostButton}" Content="Open tracker"
-                                            Margin="8,0,0,0" Click="PortsOpen_Click"/>
+                                            Margin="8,0,0,0" FontSize="12" Padding="12,7"
+                                            Click="PortsOpen_Click"/>
                                 </StackPanel>
                                 <TextBlock x:Name="PortsUpdatedText" Text="not loaded" FontSize="11"
                                            Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right"
-                                           Margin="0,8,0,0"/>
-                                <TextBlock x:Name="PortsTotalsText" Text="" FontSize="11"
-                                           Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right"
-                                           Margin="0,2,0,0"/>
+                                           Margin="0,6,0,0"/>
                             </StackPanel>
                         </Grid>
 
-                        <Border x:Name="PortsNewBanner" Grid.Row="1" Visibility="Collapsed" Margin="0,0,0,10"
-                                Background="#1E0F2C" BorderBrush="{StaticResource Accent2Brush}"
-                                BorderThickness="1" CornerRadius="12" Padding="14,10">
+                        <Border x:Name="PortsNewBanner" Grid.Row="2" Visibility="Collapsed" Margin="0,0,0,10"
+                                VerticalAlignment="Top" Background="#241018"
+                                BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
+                                CornerRadius="12" Padding="14,10">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -548,7 +650,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                     <TextBlock Text="NEW ON THE BOARD" Style="{StaticResource SectionLabel}"
-                                               Foreground="{StaticResource Accent2Brush}"/>
+                                               Foreground="{StaticResource AccentBrush}"/>
                                     <TextBlock x:Name="PortsNewBannerText" Text="" FontSize="12"
                                                Margin="0,3,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
@@ -558,7 +660,7 @@
                             </Grid>
                         </Border>
 
-                        <Grid Grid.Row="2">
+                        <Grid Grid.Row="2" Margin="0,0,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="1.45*"/>
                                 <ColumnDefinition Width="*"/>
@@ -567,13 +669,13 @@
                             <Border Grid.Column="0" Style="{StaticResource Card}" Padding="0">
                                 <Grid>
                                     <Grid.RowDefinitions>
-                                        <RowDefinition Height="34"/>
-                                        <RowDefinition Height="24"/>
+                                        <RowDefinition Height="38"/>
+                                        <RowDefinition Height="26"/>
                                         <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
                                     <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrush}"
                                             BorderThickness="0,0,0,1">
-                                        <Grid Margin="14,0">
+                                        <Grid Margin="16,0">
                                             <TextBlock Text="ALL BUILDS" Style="{StaticResource SectionLabel}"
                                                        VerticalAlignment="Center"/>
                                             <TextBlock x:Name="PortsStatusText" Text="Loading…" FontSize="11"
@@ -582,7 +684,7 @@
                                         </Grid>
                                     </Border>
                                     <Border Grid.Row="1" BorderBrush="{StaticResource BorderBrush}"
-                                            BorderThickness="0,0,0,1" Background="#160B22">
+                                            BorderThickness="0,0,0,1" Background="#131313">
                                         <Grid Margin="16,0,4,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="10"/>
@@ -616,13 +718,16 @@
                             </Border>
 
                             <Border Grid.Column="1" Style="{StaticResource Card}" Margin="12,0,0,0" Padding="0">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
                                     <StackPanel x:Name="PortDetailPanel" Margin="18,16,18,16">
                                         <TextBlock Text="BUILD DETAIL" Style="{StaticResource SectionLabel}"/>
-                                        <TextBlock x:Name="PortDetailName" Text="—" FontSize="22" FontWeight="SemiBold"
+                                        <TextBlock x:Name="PortDetailName" Text="—"
+                                                   FontFamily="{StaticResource DisplayFont}"
+                                                   FontSize="24" FontWeight="Bold"
                                                    TextWrapping="Wrap" Margin="0,8,0,0"/>
                                         <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
-                                            <Border x:Name="PortDetailPill" CornerRadius="999" Background="#1B2433"
+                                            <Border x:Name="PortDetailPill" CornerRadius="999" Background="#202020"
                                                     Padding="9,3">
                                                 <TextBlock x:Name="PortDetailScore" Text="—" FontSize="11"
                                                            Foreground="{StaticResource MutedBrush}"/>
@@ -638,7 +743,8 @@
                                                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                                                    Margin="0,6,0,0"/>
 
-                                        <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,14,0,12"/>
+                                        <Border Height="1" Background="{StaticResource BorderBrush}"
+                                                Margin="0,14,0,12"/>
 
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -692,9 +798,10 @@
                         </Grid>
                     </Grid>
 
-                    <!-- Settings page -->
-                    <ScrollViewer x:Name="SettingsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="0,0,4,12">
+                    <!-- ============================ SETTINGS ============================ -->
+                    <ScrollViewer x:Name="SettingsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,4,4,12">
                             <TextBlock Text="SETTINGS" Style="{StaticResource PageTitle}"/>
                             <TextBlock Text="Paths are remembered between sessions."
                                        Foreground="{StaticResource MutedBrush}" Margin="0,4,0,16"/>
@@ -755,7 +862,8 @@
 
                             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="LAUNCHER UPDATE" Style="{StaticResource SectionLabel}" Margin="0,0,0,12"/>
+                                    <TextBlock Text="LAUNCHER UPDATE" Style="{StaticResource SectionLabel}"
+                                               Margin="0,0,0,12"/>
 
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -763,7 +871,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel>
-                                            <TextBlock Text="INSTALLED" Style="{StaticResource SectionLabel}" FontSize="9.5"/>
+                                            <TextBlock Text="INSTALLED" Style="{StaticResource SectionLabel}"
+                                                       FontSize="9.5"/>
                                             <TextBlock x:Name="UpdateInstalledVersion" Text="—"
                                                        FontFamily="{StaticResource DisplayFont}"
                                                        FontSize="17" FontWeight="SemiBold" Margin="0,3,0,0"/>
@@ -789,7 +898,7 @@
                                                Foreground="{StaticResource Accent2Brush}"
                                                Margin="0,6,0,0" Visibility="Collapsed"/>
 
-                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <WrapPanel Margin="0,12,0,0">
                                         <Button x:Name="UpdateInstallButton" Style="{StaticResource AccentButton}"
                                                 Content="Update Now" Visibility="Collapsed"
                                                 Click="LauncherUpdate_Click"
@@ -802,7 +911,7 @@
                                                 Content="Remind Me Later" Margin="8,0,0,0"
                                                 Visibility="Collapsed" Click="LauncherRemind_Click"
                                                 ToolTip="Keeps this version and asks again the next time Vi Launcher starts."/>
-                                    </StackPanel>
+                                    </WrapPanel>
 
                                     <Button x:Name="AutoUpdateButton" Style="{StaticResource GhostButton}"
                                             Content="Auto-update: ON" HorizontalAlignment="Left"
@@ -817,31 +926,35 @@
 
                             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="LAUNCHER DATA" Style="{StaticResource SectionLabel}" Margin="0,0,0,12"/>
+                                    <TextBlock Text="LAUNCHER DATA" Style="{StaticResource SectionLabel}"
+                                               Margin="0,0,0,12"/>
                                     <TextBlock Text="Sources, settings and logs live here:" FontSize="12"
                                                Foreground="{StaticResource MutedBrush}"/>
                                     <TextBlock x:Name="SettingsDataPath" Text="" FontSize="12" Margin="0,6,0,0"
                                                TextWrapping="Wrap" Foreground="{StaticResource Accent2Brush}"/>
 
-                                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                    <WrapPanel Margin="0,14,0,0">
                                         <Button Style="{StaticResource GhostButton}" Content="Open data folder"
                                                 Click="OpenDataFolder_Click"/>
                                         <Button Style="{StaticResource GhostButton}" Content="Reload runners.json"
                                                 Margin="8,0,0,0" Click="ReloadRunners_Click"/>
-                                    </StackPanel>
+                                    </WrapPanel>
 
                                     <TextBlock Text="Edit Data\runners.json next to the executable to add or change runners."
-                                               FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0"/>
+                                               FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               Margin="0,12,0,0"/>
                                 </StackPanel>
                             </Border>
 
                             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="HOW IT WORKS" Style="{StaticResource SectionLabel}" Margin="0,0,0,10"/>
-                                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="12"
-                                               Text="Install / update first downloads the newest GitHub release when the repository publishes a Windows .zip or .exe. Otherwise it checks Git, the C++ build tools and Rust with winget, clones the whole repository under the launcher data folder, then runs its build commands. Launch starts the runner with your game exe (or folder) and streams its output to the console above. Play installs the selected runner first when it is missing."/>
-                                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="12"
-                                               Margin="0,8,0,0"
+                                    <TextBlock Text="HOW IT WORKS" Style="{StaticResource SectionLabel}"
+                                               Margin="0,0,0,10"/>
+                                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                               FontSize="12"
+                                               Text="Install / update first downloads the newest GitHub release when the repository publishes a Windows .zip or .exe. Otherwise it checks Git, the C++ build tools and Rust with winget, clones the whole repository under the launcher data folder, then runs its build commands. Launch starts the runner with your game exe (or folder) and streams its output to the console below. Play installs the selected runner first when it is missing."/>
+                                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                               FontSize="12" Margin="0,8,0,0"
                                                Text="Vi Launcher does not include, download or distribute games. Use it only with games you own."/>
                                 </StackPanel>
                             </Border>
@@ -849,37 +962,40 @@
                     </ScrollViewer>
                 </Grid>
 
-                <!-- Console pane -->
-                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="18,0,18,16" Padding="0">
+                <!-- Console -->
+                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="20,0,20,16" Padding="0">
                     <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="38"/>
+                            <RowDefinition Height="40"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
-                            <Grid Margin="12,0">
+                        <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="0,0,0,1" Background="#111111">
+                            <Grid Margin="14,0">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Ellipse x:Name="ConsoleDot" Width="8" Height="8"
-                                             Fill="{StaticResource GoodBrush}" Margin="0,0,8,0"/>
+                                             Fill="{StaticResource AccentBrush}" Margin="0,0,8,0"/>
                                     <TextBlock Text="CONSOLE" FontFamily="{StaticResource DisplayFont}"
-                                               FontSize="13" FontWeight="SemiBold"/>
-                                    <TextBlock Text="LOG · commands and game output" FontSize="9.5"
-                                               FontFamily="{StaticResource DisplayFont}"
+                                               FontSize="12.5" FontWeight="Bold"/>
+                                    <TextBlock Text="commands and game output" FontSize="10.5"
                                                Foreground="{StaticResource MutedBrush}" Margin="10,1,0,0"
                                                VerticalAlignment="Center"/>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <Button Style="{StaticResource IconButton}" Content="Copy" FontSize="11" Click="LogCopy_Click"/>
-                                    <Button Style="{StaticResource IconButton}" Content="Clear" FontSize="11" Click="LogClear_Click"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center">
+                                    <Button Style="{StaticResource IconButton}" Content="Copy" FontSize="11"
+                                            Click="LogCopy_Click"/>
+                                    <Button Style="{StaticResource IconButton}" Content="Clear" FontSize="11"
+                                            Click="LogClear_Click"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
 
                         <TextBox x:Name="LogBox" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True"
-                                 TextWrapping="NoWrap" FontFamily="Consolas" FontSize="12"
-                                 Background="#0A0510" Foreground="#E6D9F2" BorderThickness="0"
-                                 Padding="12,10" VerticalScrollBarVisibility="Auto"
+                                 TextWrapping="NoWrap" FontFamily="Consolas" FontSize="11.5"
+                                 Background="#0E0E0E" Foreground="#D8D3DE" BorderThickness="0"
+                                 Padding="14,10" VerticalScrollBarVisibility="Auto"
                                  HorizontalScrollBarVisibility="Auto"
                                  SelectionBrush="{StaticResource AccentBrush}"/>
                     </Grid>
