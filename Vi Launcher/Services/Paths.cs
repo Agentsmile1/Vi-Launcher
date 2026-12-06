@@ -13,6 +13,9 @@ public static class Paths
     /// <summary>Downloaded launcher installers and the update helper's logs.</summary>
     public static string Updates => Path.Combine(Root, "updates");
 
+    /// <summary>Project tiles: GitHub owner avatars, cached so they appear instantly next time.</summary>
+    public static string Avatars => Path.Combine(Root, "cache", "avatars");
+
     /// <summary>runners.json shipped next to the executable.</summary>
     public static string DataFile => Path.Combine(AppContext.BaseDirectory, "Data", "runners.json");
 
@@ -22,5 +25,6 @@ public static class Paths
         Directory.CreateDirectory(Path.Combine(Root, "logs"));
         Directory.CreateDirectory(Path.Combine(Root, "sources"));
         Directory.CreateDirectory(Updates);
+        Directory.CreateDirectory(Avatars);
     }
 }

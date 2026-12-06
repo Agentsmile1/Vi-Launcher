@@ -97,7 +97,7 @@
                         <Grid Margin="2,12,2,0">
                             <TextBlock Text="MIAMI · 1986" FontFamily="{StaticResource DisplayFont}"
                                        FontSize="9.5" Foreground="{StaticResource MutedBrush}"/>
-                            <TextBlock Text="v1.6.0" FontFamily="{StaticResource DisplayFont}" FontSize="9.5"
+                            <TextBlock Text="v1.6.1" FontFamily="{StaticResource DisplayFont}" FontSize="9.5"
                                        Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right"/>
                         </Grid>
 
@@ -252,7 +252,8 @@
 
                                     <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Left"
                                                 Margin="34,0,34,26" MaxWidth="560">
-                                        <Border Width="52" Height="52" CornerRadius="14" HorizontalAlignment="Left">
+                                        <Border x:Name="HomeAvatar" Width="52" Height="52" CornerRadius="14"
+                                                HorizontalAlignment="Left">
                                             <Border.Background>
                                                 <ImageBrush ImageSource="Assets/app.png" Stretch="UniformToFill"/>
                                             </Border.Background>

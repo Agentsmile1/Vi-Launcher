@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using ViLauncher.Models;
@@ -44,6 +45,7 @@ public partial class MainWindow : Window
     private readonly RunnerService _runnerService = new();
     private readonly PortsService _portsService = new();
     private readonly LauncherUpdateService _launcherUpdates = new();
+    private readonly AvatarService _avatars = new();
     private readonly Dictionary<string, Border> _cards = new();
     private readonly List<TextBlock> _runnerHeaders = new();
     private readonly Dictionary<string, TextBlock> _cardStatus = new();
@@ -328,25 +330,59 @@ public partial class MainWindow : Window
     private static Brush AvatarBrush(RunnerProfile runner) =>
         AvatarBrushes[Math.Abs(runner.Id.GetHashCode()) % AvatarBrushes.Length];
 
+    /// <summary>Swaps the initials tile for the project avatar once it is in memory or on disk.</summary>
+    private async Task LoadAvatarAsync(RunnerProfile runner, string owner, Border tile, TextBlock initials)
+    {
+        var image = await _avatars.GetAsync(owner);
+        if (image == null) return;
+
+        tile.Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+        initials.Visibility = Visibility.Collapsed;
+
+        if (ReferenceEquals(_selected, runner)) UpdateHeroAvatar(runner);
+    }
+
+    private void UpdateHeroAvatar(RunnerProfile? runner)
+    {
+        HomeAvatar.Background = runner != null && _avatars.TryGetCached(runner.GitUrl, out var image)
+            ? new ImageBrush(image) { Stretch = Stretch.UniformToFill }
+            : AppIconBrush;
+    }
+
+    private static readonly ImageBrush AppIconBrush = CreateAppIconBrush();
+
+    private static ImageBrush CreateAppIconBrush()
+    {
+        var bitmap = new BitmapImage(new Uri("pack://application:,,,/Assets/app.png"));
+        bitmap.Freeze();
+        return new ImageBrush(bitmap) { Stretch = Stretch.UniformToFill };
+    }
+
     private Border CreateRunnerCard(RunnerProfile runner)
     {
+        var initials = new TextBlock
+        {
+            Text = Initials(runner.Name),
+            FontFamily = (FontFamily)FindResource("DisplayFont"),
+            FontSize = 15,
+            FontWeight = FontWeights.Bold,
+            Foreground = Brushes.White,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
         var avatar = new Border
         {
             Width = 40,
             Height = 40,
             CornerRadius = new CornerRadius(12),
             Background = AvatarBrush(runner),
-            Child = new TextBlock
-            {
-                Text = Initials(runner.Name),
-                FontFamily = (FontFamily)FindResource("DisplayFont"),
-                FontSize = 15,
-                FontWeight = FontWeights.Bold,
-                Foreground = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
+            Child = initials,
         };
+
+        // The project's own icon: the avatar of the GitHub owner Portwatch lists for it.
+        if (AvatarService.OwnerFromRepo(runner.GitUrl) is { } owner)
+            _ = LoadAvatarAsync(runner, owner, avatar, initials);
 
         var name = new TextBlock
         {
@@ -543,6 +579,7 @@ public partial class MainWindow : Window
         var runner = _selected;
         HomeRunnerName.Text = runner?.Name ?? "No runner";
         HomeRunnerNote.Text = runner?.Notes ?? "Add a runner in Data\\runners.json.";
+        UpdateHeroAvatar(runner);
         HomeHint.Text = runner != null && RunnerService.HasPackageLaunch(runner)
             ? "Series X / Series S start the game through the runner's own launcher; Stop ends the runner and the game."
             : "Play installs the selected runner first when it is missing, then starts it with your game.";

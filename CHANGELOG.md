@@ -3,6 +3,21 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
+## 1.6.1 — 2026-12-06
+
+### Changed
+
+- **Project tiles show the real project icon.** Portwatch links a GitHub repository for every build, so the
+  sidebar tile now uses that repository owner's avatar instead of the coloured initials: each project is
+  recognisable at a glance, and the build page shows the selected project's icon too. Avatars are downloaded
+  once (four at a time) and cached in `%LOCALAPPDATA%\ViLauncher\cache\avatars`, so they load instantly
+  afterwards. A project without a repository, an account without an uploaded avatar, or an offline PC falls
+  back to the initials tile instead of failing.
+
+### Install
+
+`ViLauncher-1.6.1-x64.msi`, or let an installed 1.6.0 copy update itself from Settings → Launcher update.
+
 ## 1.6.0 — 2026-12-06
 
 ### Changed

@@ -33,7 +33,7 @@ public sealed class ReleaseService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViLauncher/1.6.0 (release installer)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViLauncher/1.6.1 (release installer)");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
     }
