@@ -3,6 +3,34 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
+## 1.6.0 — 2026-12-06
+
+### Changed
+
+- **New shell: the launcher is a library.** The left rail lists every runner as a project row — avatar,
+  name and install state — under a search box, with **Add a build**, the game executable and the version
+  underneath. Build, Runner, Portwatch and Settings moved into a top bar beside the window controls, with a
+  pink underline on the page you are on. Every control from the old layout is still there, so installing,
+  launching, picking ports and updating behave exactly as before.
+- **The build page is a hero.** The selected runner's artwork fills the page with its title,
+  description, a pink **Play** pill, Series X/S and Stop, the install state, runners-installed and
+  your-port stats, the launcher data path with **Change** / **Open folder**, and the Discord invite as a
+  round floating button.
+- **Portwatch opens with a banner** above the ranked table and the build detail panel.
+- **One palette everywhere.** Black panels, hot-pink accents and violet highlights across cards, inputs,
+  the console and the scrollbars — the stock grey scrollbars are gone.
+
+### Added
+
+- **Search** in the rail filters the project list while you type, by runner name or repository.
+- **Per-runner avatars** — a colour tile with the runner's initials, so the rail is scannable at a glance.
+- **Add a build** opens the launcher data folder with `Data\runners.json`.
+- **Maximize** next to minimize and close.
+
+### Install
+
+`ViLauncher-1.6.0-x64.msi`, or let an installed 1.5.x copy update itself from Settings → Launcher update.
+
 ## 1.5.1 — 2026-12-06
 
 ### Fixed

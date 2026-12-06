@@ -97,7 +97,7 @@
                         <Grid Margin="2,12,2,0">
                             <TextBlock Text="MIAMI · 1986" FontFamily="{StaticResource DisplayFont}"
                                        FontSize="9.5" Foreground="{StaticResource MutedBrush}"/>
-                            <TextBlock Text="v1.5.1" FontFamily="{StaticResource DisplayFont}" FontSize="9.5"
+                            <TextBlock Text="v1.6.0" FontFamily="{StaticResource DisplayFont}" FontSize="9.5"
                                        Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right"/>
                         </Grid>
 

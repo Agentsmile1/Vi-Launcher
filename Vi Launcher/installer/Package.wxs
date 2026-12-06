@@ -20,7 +20,7 @@
   -->
   <Package Name="Vi Launcher"
            Manufacturer="Vi Launcher"
-           Version="1.5.1"
+           Version="1.6.0"
            ProductCode="*"
            UpgradeCode="8F3C2B71-5D64-4A9E-9C1B-2E7A4D6F8B03"
            Scope="perMachine"

@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>ViLauncher</AssemblyName>
     <RootNamespace>ViLauncher</RootNamespace>
-    <Version>1.5.1</Version>
+    <Version>1.6.0</Version>
     <Product>Vi Launcher</Product>
     <AssemblyTitle>Vi Launcher</AssemblyTitle>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>

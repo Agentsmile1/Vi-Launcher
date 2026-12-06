@@ -49,7 +49,7 @@ The output in `publish\` needs `Data\runners.json` beside `ViLauncher.exe` (copi
 ```powershell
 cd "Vi Launcher"
 dotnet tool install --tool-path .tools wix --version 5.*     # once
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.5.1-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.6.0-x64.msi
 ```
 
 The MSI installs to `C:\Program Files\Vi Launcher`, creates all-users Start Menu and desktop shortcuts
