@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 
-namespace ViWallncher.Services;
+namespace ViLauncher.Services;
 
 public static class ProcessRunner
 {

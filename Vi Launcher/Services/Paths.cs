@@ -1,11 +1,11 @@
 using System.IO;
 
-namespace ViWallncher.Services;
+namespace ViLauncher.Services;
 
 public static class Paths
 {
     public static string Root =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViWallncher");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViLauncher");
 
     public static string ConfigFile => Path.Combine(Root, "config.json");
     public static string LogFile => Path.Combine(Root, "logs", "app.log");

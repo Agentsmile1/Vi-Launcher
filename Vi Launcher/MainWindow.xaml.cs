@@ -9,10 +9,10 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
-using ViWallncher.Models;
-using ViWallncher.Services;
+using ViLauncher.Models;
+using ViLauncher.Services;
 
-namespace ViWallncher;
+namespace ViLauncher;
 
 public partial class MainWindow : Window
 {
@@ -68,7 +68,7 @@ public partial class MainWindow : Window
         _seenPorts = new HashSet<string>(_config.SeenPorts ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
         _watchTimer.Tick += WatchTick;
 
-        AppendLog("Vi Wallncher 1.1.1");
+        AppendLog("Vi Launcher 1.2.0");
         LoadRunners();
 
         ShowPage("home");
@@ -660,7 +660,7 @@ public partial class MainWindow : Window
         _watchTimer.Stop();
         _configService.Save(_config);
         _taskCts?.Cancel();
-        AppLog.Write("[..] Vi Wallncher closed.");
+        AppLog.Write("[..] Vi Launcher closed.");
         base.OnClosing(e);
     }
 
@@ -1234,7 +1234,7 @@ public partial class MainWindow : Window
     {
         WatchButton.Content = "Watch for new builds: " + (_config.WatchPorts ? "ON" : "OFF");
         WatchNote.Text = _config.WatchPorts
-            ? $"Checks the tracker every {WatchMinutes} minutes while Vi Wallncher is open. New builds get a badge on the board."
+            ? $"Checks the tracker every {WatchMinutes} minutes while Vi Launcher is open. New builds get a badge on the board."
             : "Automatic checks are off. You can still refresh the board yourself.";
     }
 

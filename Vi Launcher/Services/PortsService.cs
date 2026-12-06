@@ -1,7 +1,7 @@
 using System.Net.Http;
 using System.Text.Json;
 
-namespace ViWallncher.Services;
+namespace ViLauncher.Services;
 
 public sealed record PortBuild(
     int Rank,
@@ -35,7 +35,7 @@ public sealed class PortsService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViWallncher/1.1.1 (tracker board)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViLauncher/1.2.0 (tracker board)");
         return client;
     }
 

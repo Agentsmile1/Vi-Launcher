@@ -1,4 +1,4 @@
-namespace ViWallncher.Models;
+namespace ViLauncher.Models;
 
 public sealed class AppConfig
 {

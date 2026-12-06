@@ -1,9 +1,15 @@
 # Changelog
 
-All notable changes to Vi Wallncher, newest first. Versions match the installer file name
-(`ViWallncher-<version>-x64.msi`). Windows 10/11 x64 only.
+All notable changes to Vi Launcher, newest first. Versions match the installer file name
+(`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
-## 1.1.1 — in testing, not released yet
+## 1.2.0 — in testing, not released yet
+
+### Renamed
+
+- **Vi Launcher.** The app, project file, assembly, window title, install folder (`C:\Program Files\Vi Launcher`),
+  Start Menu and desktop shortcuts, registry key, settings folder (`%LOCALAPPDATA%\ViLauncher`) and installer
+  (`ViLauncher-<version>-x64.msi`) are all branded Vi Launcher, and the repository is now `Vi-Launcher`.
 
 ### Changed
 
@@ -40,9 +46,9 @@ without the flat purple slabs.
 
 ### Install
 
-Same as 1.1.0, using `ViWallncher-1.1.1-x64.msi`: double-click it or run `msiexec /i` and let it replace the
+Same as 1.1.0, using `ViLauncher-1.2.0-x64.msi`: double-click it or run `msiexec /i` and let it replace the
 older install. It is still self-contained and unsigned (SmartScreen may warn), and app data stays in
-`%LOCALAPPDATA%\ViWallncher\`.
+`%LOCALAPPDATA%\ViLauncher\`.
 
 ## 1.1.0 — 2026-12-05
 
@@ -52,7 +58,7 @@ existing 0.4.0 or older install in place.
 ### Added
 
 - **Delete button for a runner.** The runner detail card can remove the installed copy in
-  `%LOCALAPPDATA%\ViWallncher\sources\<id>`. It asks for confirmation first, clears read-only files left by
+  `%LOCALAPPDATA%\ViLauncher\sources\<id>`. It asks for confirmation first, clears read-only files left by
   Git checkouts or unzipped releases, forgets the recorded version, and refreshes the card to "not installed".
   It is disabled while an install/update or the game is running. The card stays in the list, so the runner can
   be installed again at any time.
@@ -88,13 +94,13 @@ existing 0.4.0 or older install in place.
 
 ### Install
 
-1. Download `ViWallncher-1.1.0-x64.msi` from the release (for a test build it is in `Vi Wallncher\dist\`).
-2. Double-click it, or run `msiexec /i ViWallncher-1.1.0-x64.msi` from a terminal; Windows asks for elevation.
-3. It installs for all users in `C:\Program Files\Vi Wallncher` and adds Start Menu and desktop shortcuts,
+1. Download `ViLauncher-1.1.0-x64.msi` from the release (for a test build it is in `Vi Launcher\dist\`).
+2. Double-click it, or run `msiexec /i ViLauncher-1.1.0-x64.msi` from a terminal; Windows asks for elevation.
+3. It installs for all users in `C:\Program Files\Vi Launcher` and adds Start Menu and desktop shortcuts,
    so Windows Search finds it, plus an entry in Settings → Apps for uninstall.
 4. The app is self-contained — no .NET runtime or SDK is needed on the PC. The MSI is unsigned, so SmartScreen
    may warn; choose **More info → Run anyway**.
-5. Settings and runner files live in `%LOCALAPPDATA%\ViWallncher\` and are kept across upgrades and uninstalls.
+5. Settings and runner files live in `%LOCALAPPDATA%\ViLauncher\` and are kept across upgrades and uninstalls.
    Delete that folder to start completely clean.
 
 ## 0.4.0 — 2026-12-05
@@ -127,7 +133,7 @@ existing 0.4.0 or older install in place.
   upscaled screenshot, so the palms and play glyph are sharp in the taskbar, Start Menu and exe.
 - Removed the stale `americas` duplicate from the repository and added a root README describing the layout,
   requirements, build and installer steps.
-- Published as `ViWallncher-0.3.3-x64.msi`; the `UpgradeCode` and per-machine install location were unchanged.
+- Published as `ViLauncher-0.3.3-x64.msi`; the `UpgradeCode` and per-machine install location were unchanged.
 
 ## Before 0.3.3 — initial builds
 
@@ -145,7 +151,7 @@ The features the launcher shipped with, present in the 0.3.3 source:
   set it as your pick, open or copy its repository, and automatic 5-minute checks with new-build badges and a
   sidebar counter. Read-only — that page never downloads or launches anything.
 - **Settings** — game folder and executable, Discord invite, launcher data folder, runner-list reload.
-- **Console** — live command and game output, duplicated to `%LOCALAPPDATA%\ViWallncher\logs\app.log`.
+- **Console** — live command and game output, duplicated to `%LOCALAPPDATA%\ViLauncher\logs\app.log`.
 - **WPF shell** — custom title bar, fade/slide page transitions, hover glides, self-contained single-exe
   publish, and the per-machine WiX MSI with Start Menu, desktop shortcut and Settings → Apps uninstall entry.
 

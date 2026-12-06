@@ -1,4 +1,4 @@
-# Vi Wallncher
+# Vi Launcher
 
 A small Windows launcher (C# / WPF, .NET 8) for Xbox Series X|S GDK compatibility-layer runners:
 it installs a runner from its newest GitHub release when the repository publishes a Windows build,
@@ -7,7 +7,7 @@ otherwise it checks dependencies, clones the whole source and builds it — then
 ## Run it
 
 ```powershell
-cd "Vi Wallncher"
+cd "Vi Launcher"
 dotnet run
 ```
 
@@ -19,11 +19,11 @@ dotnet publish -c Release -r win-x64 --self-contained true `
   -p:PublishReadyToRun=true -o publish
 ```
 
-The published folder needs `Data\runners.json` next to `ViWallncher.exe` (it is copied automatically).
+The published folder needs `Data\runners.json` next to `ViLauncher.exe` (it is copied automatically).
 
 ## Install for all users (Windows Search)
 
-`dist\ViWallncher-1.1.1-x64.msi` installs the app to `C:\Program Files\Vi Wallncher` and creates a
+`dist\ViLauncher-1.2.0-x64.msi` installs the app to `C:\Program Files\Vi Launcher` and creates a
 shortcut in the all-users Start Menu, which is what makes it show up in Windows Search for every account
 on the PC, plus a desktop shortcut and an entry in Settings → Apps (uninstall from there).
 
@@ -34,10 +34,10 @@ Rebuild the setup after a new `dotnet publish`:
 dotnet tool install --tool-path .tools wix --version 5.*
 
 # build the MSI (run from the project folder)
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViWallncher-1.1.1-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.2.0-x64.msi
 ```
 
-Install silently with `msiexec /i dist\ViWallncher-1.1.1-x64.msi` (elevates), or just double-click it.
+Install silently with `msiexec /i dist\ViLauncher-1.2.0-x64.msi` (elevates), or just double-click it.
 Bump `Version` in `installer\Package.wxs` and the csproj for a new release; the `UpgradeCode` stays the
 same so a newer MSI replaces the old install. The MSI is unsigned, so SmartScreen may warn on other PCs.
 
@@ -57,12 +57,12 @@ same so a newer MSI replaces the old install. The MSI is unsigned, so SmartScree
   **new** badge and a banner, and puts the count on the PortsWatching sidebar entry.
   Read-only — this page never downloads or launches a build.
 - **Settings** — game folder and executable, community Discord, launcher data folder, reload the runner list.
-- **Console** — every command and the game's own output, streamed live; it is also written to `%LOCALAPPDATA%\ViWallncher\logs\app.log`.
+- **Console** — every command and the game's own output, streamed live; it is also written to `%LOCALAPPDATA%\ViLauncher\logs\app.log`.
 
 The window opens with a fade, pages slide in, cards and port rows glide on hover, and buttons animate
 their hover state. The app icon is `Assets\app.ico` (also used for the taskbar and the exe).
 
-State lives in `%LOCALAPPDATA%\ViWallncher\` (`config.json`, `sources\<id>\`, `logs\`).
+State lives in `%LOCALAPPDATA%\ViLauncher\` (`config.json`, `sources\<id>\`, `logs\`).
 The chosen port is stored as `PickedPort`; `WatchPorts`, `WatchMinutes` and `SeenPorts` control the
 automatic checks, and `SeenPorts` is what keeps old builds from being flagged again after a restart.
 
@@ -117,11 +117,11 @@ when the app is not installed.
 - `check` is either `command:<exe>` (looked up with `where`) or `vsbuildtools` (vswhere).
 - `{gameExe}` and `{gameFolder}` in `launchArgs` are replaced at launch.
 - `consoleArgs` and `recommended` are optional; add them only from the runner's own documentation.
-- Sources are cloned (the whole repository) to `%LOCALAPPDATA%\ViWallncher\sources\<id>` and built there with `cmd.exe`. A release install is unpacked into the same folder and its tag is kept in `.vi-release`.
+- Sources are cloned (the whole repository) to `%LOCALAPPDATA%\ViLauncher\sources\<id>` and built there with `cmd.exe`. A release install is unpacked into the same folder and its tag is kept in `.vi-release`.
 - Install tries the newest GitHub release first: it picks a Windows `.zip` or `.exe` asset, skips checksums and symbols, and only builds from source when no such asset exists.
 
 ## Notes
 
 - Build tools (~several GB) are installed on first use through winget, only if missing.
 - Runners are third-party projects: read their code before you build them.
-- Vi Wallncher ships no game files, keys or SDKs. Use it only with content you legally own.
+- Vi Launcher ships no game files, keys or SDKs. Use it only with content you legally own.

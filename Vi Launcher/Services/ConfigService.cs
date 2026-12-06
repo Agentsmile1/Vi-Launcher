@@ -1,9 +1,9 @@
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
-using ViWallncher.Models;
+using ViLauncher.Models;
 
-namespace ViWallncher.Services;
+namespace ViLauncher.Services;
 
 public sealed class ConfigService
 {

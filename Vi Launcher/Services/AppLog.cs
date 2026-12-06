@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace ViWallncher.Services;
+namespace ViLauncher.Services;
 
 public static class AppLog
 {

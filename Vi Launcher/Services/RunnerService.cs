@@ -1,8 +1,8 @@
 using System.IO;
 using System.Text;
-using ViWallncher.Models;
+using ViLauncher.Models;
 
-namespace ViWallncher.Services;
+namespace ViLauncher.Services;
 
 public sealed class RunnerService
 {

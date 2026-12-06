@@ -1,7 +1,7 @@
-<Window x:Class="ViWallncher.MainWindow"
+<Window x:Class="ViLauncher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Vi Wallncher" Height="800" Width="1240" MinHeight="660" MinWidth="1060"
+        Title="Vi Launcher" Height="800" Width="1240" MinHeight="660" MinWidth="1060"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
         Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
         FontFamily="Segoe UI" FontSize="13" Icon="Assets/app.png"
@@ -47,7 +47,7 @@
                         <Image Source="Assets/app.png" Stretch="UniformToFill"/>
                     </Border>
                     <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="VI WALLNCHER" FontFamily="{StaticResource DisplayFont}"
+                        <TextBlock Text="VI LAUNCHER" FontFamily="{StaticResource DisplayFont}"
                                    FontSize="17" FontWeight="Bold"
                                    Foreground="{StaticResource NeonTextGradient}"/>
                         <TextBlock Text="VICE CITY NIGHTS · XBOX SERIES X|S"
@@ -168,7 +168,7 @@
                                         Padding="8,5" Margin="0,9,0,0" Click="HomeChooseGame_Click"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="MIAMI · 1986   v1.1.1" FontFamily="{StaticResource DisplayFont}"
+                        <TextBlock Text="MIAMI · 1986   v1.2.0" FontFamily="{StaticResource DisplayFont}"
                                    FontSize="9.5" Foreground="{StaticResource MutedBrush}" Margin="4,10,0,0"/>
                     </StackPanel>
                 </Grid>
@@ -678,7 +678,7 @@
                                                     Click="PortCopyRepo_Click"/>
                                         </StackPanel>
 
-                                        <TextBlock Text="Scores come from the Portwatch VI community feed. Vi Wallncher only reads it — nothing is downloaded or launched from here."
+                                        <TextBlock Text="Scores come from the Portwatch VI community feed. Vi Launcher only reads it — nothing is downloaded or launched from here."
                                                    FontSize="10.5" Foreground="{StaticResource MutedBrush}"
                                                    TextWrapping="Wrap" Margin="0,14,0,0"/>
                                     </StackPanel>
@@ -726,7 +726,7 @@
                             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                                 <StackPanel>
                                     <TextBlock Text="WATCHING" Style="{StaticResource SectionLabel}" Margin="0,0,0,10"/>
-                                    <TextBlock Text="Vi Wallncher can check the Portwatch VI feed on its own while the app is open, so a new build is flagged as soon as it appears."
+                                    <TextBlock Text="Vi Launcher can check the Portwatch VI feed on its own while the app is open, so a new build is flagged as soon as it appears."
                                                FontSize="12" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
                                     <Button x:Name="WatchButton" Style="{StaticResource GhostButton}"
                                             Content="Watch for new builds: ON" HorizontalAlignment="Left"
@@ -740,7 +740,7 @@
                             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                                 <StackPanel>
                                     <TextBlock Text="COMMUNITY" Style="{StaticResource SectionLabel}" Margin="0,0,0,10"/>
-                                    <TextBlock Text="Help, builds and port talk happen on the Vi Wallncher Discord."
+                                    <TextBlock Text="Help, builds and port talk happen on the Vi Launcher Discord."
                                                FontSize="12" Foreground="{StaticResource MutedBrush}"
                                                TextWrapping="Wrap"/>
                                     <Button Style="{StaticResource DiscordButton}" Content="Join our Discord"
@@ -775,7 +775,7 @@
                                                Text="Install / update first downloads the newest GitHub release when the repository publishes a Windows .zip or .exe. Otherwise it checks Git, the C++ build tools and Rust with winget, clones the whole repository under the launcher data folder, then runs its build commands. Launch starts the runner with your game exe (or folder) and streams its output to the console above. Play installs the selected runner first when it is missing."/>
                                     <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="12"
                                                Margin="0,8,0,0"
-                                               Text="Vi Wallncher does not include, download or distribute games. Use it only with games you own."/>
+                                               Text="Vi Launcher does not include, download or distribute games. Use it only with games you own."/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

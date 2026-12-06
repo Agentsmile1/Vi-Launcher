@@ -3,9 +3,9 @@ using System.IO.Compression;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
-using ViWallncher.Models;
+using ViLauncher.Models;
 
-namespace ViWallncher.Services;
+namespace ViLauncher.Services;
 
 public sealed record ReleaseAsset(string Name, string Url, long Size);
 
@@ -33,7 +33,7 @@ public sealed class ReleaseService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViWallncher/1.1.1 (release installer)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViLauncher/1.2.0 (release installer)");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
     }
@@ -83,7 +83,7 @@ public sealed class ReleaseService
         var size = asset.Size > 0 ? $" ({asset.Size / 1024d / 1024d:0.0} MB)" : "";
         log($"[..] Release {release.Tag}: downloading {asset.Name}{size}\u2026");
 
-        var workDir = Path.Combine(Path.GetTempPath(), "ViWallncher", "downloads");
+        var workDir = Path.Combine(Path.GetTempPath(), "ViLauncher", "downloads");
         Directory.CreateDirectory(workDir);
         var downloadPath = Path.Combine(workDir, SafeFileName(asset.Name));
         var stagingDir = Path.Combine(workDir, "staging-" + Guid.NewGuid().ToString("N"));

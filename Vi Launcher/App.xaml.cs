@@ -1,8 +1,8 @@
 using System.Windows;
 using System.Windows.Threading;
-using ViWallncher.Services;
+using ViLauncher.Services;
 
-namespace ViWallncher;
+namespace ViLauncher;
 
 public partial class App : Application
 {
@@ -17,14 +17,14 @@ public partial class App : Application
             AppLog.Write("[!!] background task failed: " + args.Exception);
             args.SetObserved();
         };
-        AppLog.Write($"--- Vi Wallncher started ({DateTime.Now:yyyy-MM-dd HH:mm:ss}) ---");
+        AppLog.Write($"--- Vi Launcher started ({DateTime.Now:yyyy-MM-dd HH:mm:ss}) ---");
         base.OnStartup(e);
     }
 
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         AppLog.Write("[!!] unhandled: " + e.Exception);
-        MessageBox.Show(e.Exception.Message, "Vi Wallncher", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(e.Exception.Message, "Vi Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 }
