@@ -97,7 +97,7 @@
                         <Grid Margin="2,12,2,0">
                             <TextBlock Text="MIAMI · 1986" FontFamily="{StaticResource DisplayFont}"
                                        FontSize="9.5" Foreground="{StaticResource MutedBrush}"/>
-                            <TextBlock Text="v1.6.1" FontFamily="{StaticResource DisplayFont}" FontSize="9.5"
+                            <TextBlock Text="v1.6.2" FontFamily="{StaticResource DisplayFont}" FontSize="9.5"
                                        Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right"/>
                         </Grid>
 
@@ -917,11 +917,11 @@
                                     <Button x:Name="AutoUpdateButton" Style="{StaticResource GhostButton}"
                                             Content="Auto-update: ON" HorizontalAlignment="Left"
                                             Margin="0,12,0,0" Click="AutoUpdateToggle_Click"
-                                            ToolTip="Check GitHub for a newer launcher when the app starts."/>
+                                            ToolTip="Check GitHub for a newer launcher when the app starts and every 5 minutes while it is open."/>
 
                                     <TextBlock FontSize="11" Foreground="{StaticResource MutedBrush}"
                                                TextWrapping="Wrap" Margin="0,10,0,0"
-                                               Text="An update downloads the official MSI from the Vi-Launcher GitHub releases, verifies its SHA-256 digest, then hands it to Windows Installer. The MSI major upgrade replaces the installed version in place, so settings, runners and builds in %LOCALAPPDATA%\ViLauncher are kept. Windows asks for administrator rights once."/>
+                                               Text="With auto-update on, Vi Launcher checks GitHub when it starts and every 5 minutes while it is open. An update downloads the official MSI from the Vi-Launcher GitHub releases, verifies its SHA-256 digest, then hands it to Windows Installer. The MSI major upgrade replaces the installed version in place, so settings, runners and builds in %LOCALAPPDATA%\ViLauncher are kept. Windows asks for administrator rights once."/>
                                 </StackPanel>
                             </Border>
 

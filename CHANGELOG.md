@@ -3,6 +3,22 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
+## 1.6.2 — 2026-12-06
+
+### Fixed
+
+- **Auto-update keeps checking while the launcher is open.** With auto-update on, Vi Launcher checked
+  GitHub once when it started and then stayed silent until the next launch, so a release published during a
+  session was never noticed. It now checks at startup and again every five minutes, starts the timer the
+  moment you switch the setting on (with an immediate check), and stops it when you switch it off. An update
+  that is already offered is not re-checked, and **Remind Me Later** still means next start: the five-minute
+  check leaves a postponed update alone. Checks only happen while nothing else is running, so they cannot
+  interrupt a download or the elevated install. The setting's tooltip and note now say what it does.
+
+### Install
+
+`ViLauncher-1.6.2-x64.msi`, or let an installed 1.6.x copy update itself from Settings → Launcher update.
+
 ## 1.6.1 — 2026-12-06
 
 ### Changed

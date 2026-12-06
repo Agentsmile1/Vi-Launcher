@@ -22,7 +22,7 @@ public sealed class AvatarService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViLauncher/1.6.1 (project tiles)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("ViLauncher/1.6.2 (project tiles)");
         return client;
     }
 

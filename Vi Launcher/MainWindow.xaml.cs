@@ -72,6 +72,9 @@ public partial class MainWindow : Window
     private int _watchFailures;
     private LauncherRelease? _launcherUpdate;
     private bool _launcherUpdateBusy;
+    private bool _updatePostponed;
+    private static readonly TimeSpan LauncherCheckInterval = TimeSpan.FromMinutes(5);
+    private readonly DispatcherTimer _updateTimer = new() { Interval = LauncherCheckInterval };
     private string _launcherUpdateNote = "";
 
     private int WatchMinutes => Math.Clamp(_config.WatchMinutes, 1, 60);
@@ -83,6 +86,7 @@ public partial class MainWindow : Window
         _config = _configService.Load();
         _seenPorts = new HashSet<string>(_config.SeenPorts ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
         _watchTimer.Tick += WatchTick;
+        _updateTimer.Tick += LauncherUpdateTick;
 
         AppendLog("Vi Launcher " + LauncherUpdateService.CurrentVersionText);
         LoadRunners();
@@ -93,6 +97,7 @@ public partial class MainWindow : Window
         _ = LoadPortsAsync(force: false);
         SetupWatch();
 
+        SetupLauncherUpdateWatch();
         if (_config.AutoCheckLauncher) _ = CheckLauncherUpdateAsync(manual: false);
         _ = AutoUpdateRunnersAsync();
 
@@ -699,6 +704,7 @@ public partial class MainWindow : Window
 
         // Hidden until the next start or a manual check; the auto-check setting is unchanged.
         _launcherUpdate = null;
+        _updatePostponed = true;
         _updateStage = UpdateStage.Idle;
         _launcherUpdateNote =
             $"Vi Launcher {release.Version.ToString(3)} is available. Check for updates when you are ready.";
@@ -713,7 +719,45 @@ public partial class MainWindow : Window
         _configService.Save(_config);
         RefreshUpdateUi();
 
-        if (_config.AutoCheckLauncher && _launcherUpdate == null) _ = CheckLauncherUpdateAsync(manual: false);
+        SetupLauncherUpdateWatch();
+
+        if (_config.AutoCheckLauncher)
+        {
+            _updatePostponed = false;
+            if (_launcherUpdate == null) _ = CheckLauncherUpdateAsync(manual: false);
+        }
+    }
+
+    /// <summary>Starts or stops the five-minute launcher check that runs while the setting is on.</summary>
+    private void SetupLauncherUpdateWatch()
+    {
+        _updateTimer.Stop();
+
+        if (!_config.AutoCheckLauncher)
+        {
+            _updatePostponed = false;
+            return;
+        }
+
+        _updateTimer.Interval = LauncherCheckInterval;
+        _updateTimer.Start();
+        AppendLog("[..] Auto-update: checking for a new Vi Launcher at start and every 5 min.");
+    }
+
+    private void LauncherUpdateTick(object? sender, EventArgs e)
+    {
+        if (!_config.AutoCheckLauncher)
+        {
+            _updateTimer.Stop();
+            return;
+        }
+
+        // Nothing to re-check while a check or download runs, an update is already offered, or the
+        // user asked to be reminded on the next start instead.
+        if (_launcherUpdateBusy || _updatePostponed || _launcherUpdate != null) return;
+        if (_updateStage is not (UpdateStage.Idle or UpdateStage.Failed or UpdateStage.Succeeded)) return;
+
+        _ = CheckLauncherUpdateAsync(manual: false);
     }
 
     /// <summary>Asks GitHub for the newest stable launcher release; silent at startup unless one exists.</summary>
@@ -721,6 +765,7 @@ public partial class MainWindow : Window
     {
         if (_launcherUpdateBusy) return;
         _launcherUpdateBusy = true;
+        if (manual) _updatePostponed = false;
         _updateStage = UpdateStage.Checking;
         _updateProgress = null;
 
