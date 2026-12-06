@@ -77,6 +77,7 @@ public partial class MainWindow : Window
 
         ShowPage("home");
         RefreshAll();
+        ReportFinishedUpdate();
         _ = LoadPortsAsync(force: false);
         SetupWatch();
 
@@ -610,8 +611,29 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------- self update
 
+    private enum UpdateStage { Idle, Checking, Available, Downloading, Verifying, Preparing, Closing, Failed, Succeeded }
+
+    private UpdateStage _updateStage = UpdateStage.Idle;
+    private UpdateProgress? _updateProgress;
+    private Version? _updateLatestVersion;
+
     private async void LauncherCheck_Click(object sender, RoutedEventArgs e) =>
         await CheckLauncherUpdateAsync(manual: true);
+
+    private void LauncherRemind_Click(object sender, RoutedEventArgs e)
+    {
+        var release = _launcherUpdate;
+        if (release == null) return;
+
+        // Hidden until the next start or a manual check; the auto-check setting is unchanged.
+        _launcherUpdate = null;
+        _updateStage = UpdateStage.Idle;
+        _launcherUpdateNote =
+            $"Vi Launcher {release.Version.ToString(3)} is available. Check for updates when you are ready.";
+
+        AppendLog("[..] Update postponed: Vi Launcher " + release.Version.ToString(3) + ".");
+        RefreshUpdateUi();
+    }
 
     private void AutoUpdateToggle_Click(object sender, RoutedEventArgs e)
     {
@@ -622,34 +644,63 @@ public partial class MainWindow : Window
         if (_config.AutoCheckLauncher && _launcherUpdate == null) _ = CheckLauncherUpdateAsync(manual: false);
     }
 
-    /// <summary>Asks GitHub for the newest launcher release; silent at startup, logged when asked for.</summary>
+    /// <summary>Asks GitHub for the newest stable launcher release; silent at startup unless one exists.</summary>
     private async Task CheckLauncherUpdateAsync(bool manual)
     {
         if (_launcherUpdateBusy) return;
         _launcherUpdateBusy = true;
-        RefreshUpdateUi();
+        _updateStage = UpdateStage.Checking;
+        _updateProgress = null;
+
+        var justUpdated = _launcherUpdateNote.StartsWith(UpdateStatus.Succeeded, StringComparison.Ordinal);
 
         if (manual)
-            AppendLog($"[..] Checking GitHub for a newer Vi Launcher than {LauncherUpdateService.CurrentVersionText}…");
+        {
+            _launcherUpdateNote =
+                $"{UpdateStatus.Checking} Installed version: {_launcherUpdates.InstalledVersionText}.";
+            AppendLog($"[..] {UpdateStatus.Checking} Installed version: {_launcherUpdates.InstalledVersionText}.");
+        }
+
+        RefreshUpdateUi();
 
         try
         {
             var release = await _launcherUpdates.GetLatestAsync(CancellationToken.None);
-            var newer = release != null && release.Version > LauncherUpdateService.CurrentVersion;
-            _launcherUpdate = newer ? release : null;
+            var installed = _launcherUpdates.InstalledVersion;
+            var newer = release != null && release.Version > installed;
 
-            _launcherUpdateNote = newer
-                ? $"Vi Launcher {release!.Version.ToString(3)} is available on GitHub."
-                : release == null
-                    ? "No launcher release with an installer was found on GitHub."
-                    : $"You are on the newest Vi Launcher ({LauncherUpdateService.CurrentVersionText}).";
+            _launcherUpdate = newer ? release : null;
+            _updateLatestVersion = release?.Version;
+
+            if (newer)
+            {
+                _updateStage = UpdateStage.Available;
+                _launcherUpdateNote =
+                    $"{UpdateStatus.Available} Vi Launcher {release!.Version.ToString(3)} is newer than the installed {installed.ToString(3)}.";
+            }
+            else if (justUpdated && !manual)
+            {
+                // The startup check right after an upgrade must not hide the confirmation.
+                _updateStage = UpdateStage.Succeeded;
+                _launcherUpdateNote =
+                    $"{UpdateStatus.Succeeded} Vi Launcher {_launcherUpdates.InstalledVersionText} is installed.";
+            }
+            else
+            {
+                _updateStage = UpdateStage.Idle;
+                _launcherUpdateNote = release == null
+                    ? "No Vi Launcher release with a Windows x64 installer was found on GitHub."
+                    : $"You are up to date — Vi Launcher {release.Version.ToString(3)} is the newest release.";
+            }
 
             if (manual || newer) AppendLog("[..] " + _launcherUpdateNote);
             else AppLog.Write("[..] " + _launcherUpdateNote);
         }
         catch (Exception ex)
         {
-            _launcherUpdateNote = "Could not reach GitHub: " + ex.Message;
+            _updateStage = UpdateStage.Failed;
+            _launcherUpdateNote = "Could not check for updates: " + ex.Message;
+
             if (manual) AppendLog("[!!] " + _launcherUpdateNote);
             else AppLog.Write("[..] launcher update check: " + ex.Message);
         }
@@ -660,64 +711,208 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Downloads the newer installer, hands it to msiexec, and closes so the exe can be replaced.</summary>
-    private async void LauncherUpdate_Click(object sender, RoutedEventArgs e)
+    private async void LauncherUpdate_Click(object sender, RoutedEventArgs e) => await RunLauncherUpdateAsync();
+
+    /// <summary>
+    /// Download → verify → MSI major upgrade. The launcher closes only once the elevated helper has
+    /// started, because Windows Installer cannot replace a running executable.
+    /// </summary>
+    private async Task RunLauncherUpdateAsync()
     {
         var release = _launcherUpdate;
         if (release == null || _launcherUpdateBusy) return;
 
-        _launcherUpdateBusy = true;
-        _launcherUpdateNote = $"Downloading Vi Launcher {release.Version.ToString(3)}…";
-        RefreshUpdateUi();
-        AppendLog($"[..] Downloading Vi Launcher {release.Tag}: {release.AssetName}…");
+        if (_gameProcess != null && !_gameProcess.HasExited || _taskCts != null)
+        {
+            _updateStage = UpdateStage.Failed;
+            _launcherUpdateNote = "Close the game and let any runner install finish before updating the launcher.";
+            RefreshUpdateUi();
+            return;
+        }
 
+        var answer = MessageBox.Show(this,
+            $"Update Vi Launcher to {release.Version.ToString(3)}?\n\n" +
+            "The official installer is downloaded from GitHub and its SHA-256 checksum is verified. " +
+            "Vi Launcher then closes and Windows Installer upgrades the installed version in place. " +
+            "Settings, runners and builds in your launcher data folder are kept.\n\n" +
+            "Windows asks for administrator rights once. Vi Launcher reopens when the upgrade finishes.",
+            "Update Vi Launcher", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+
+        if (answer != MessageBoxResult.OK) return;
+
+        _launcherUpdateBusy = true;
+        _updateStage = UpdateStage.Downloading;
+        _updateProgress = new UpdateProgress(0, release.Size, 0, 0);
+        _launcherUpdateNote = $"{UpdateStatus.Downloading} Vi Launcher {release.Version.ToString(3)}.";
+        RefreshUpdateUi();
+
+        AppendLog($"[..] {UpdateStatus.Downloading} {release.AssetName}" +
+                  (release.Size > 0 ? $" ({release.Size / 1024d / 1024d:0.0} MB)" : "") +
+                  $" from release {release.Tag}.");
+
+        var closing = false;
         try
         {
-            var progress = new Progress<double>(percent =>
+            if (UpdateInstaller.IsWindowsInstallerBusy())
+                throw new UpdateException(
+                    "Another Windows Installer operation is running. Let it finish, then try again.");
+
+            var progress = new Progress<UpdateProgress>(value =>
             {
-                _launcherUpdateNote = $"Downloading Vi Launcher {release.Version.ToString(3)}… {percent:0}%";
+                _updateProgress = value;
                 RefreshUpdateUi();
             });
 
             var msi = await _launcherUpdates.DownloadAsync(release, progress, CancellationToken.None);
-            AppendLog($"[ok] Downloaded the Vi Launcher {release.Version.ToString(3)} installer.");
+            AppendLog($"[ok] Downloaded {release.AssetName}.");
 
-            _launcherUpdateNote = "Installing…";
+            _updateStage = UpdateStage.Verifying;
+            _launcherUpdateNote =
+                $"{UpdateStatus.Verifying} Checking the SHA-256 checksum and the package identity.";
             RefreshUpdateUi();
-            _launcherUpdates.Install(msi);
 
-            AppendLog("[..] The installer is running. Vi Launcher closes now and reopens on the new version.");
+            var verified = await _launcherUpdates.VerifyAsync(msi, release, CancellationToken.None);
+            AppendLog($"[ok] Installer verified: SHA-256 {verified.Sha256[..16]}… ({verified.ExpectedFrom}), " +
+                      $"product {verified.Package.ProductCode}, version {verified.Package.ProductVersion}.");
+
+            _updateStage = UpdateStage.Preparing;
+            _launcherUpdateNote = UpdateStatus.Preparing;
+            RefreshUpdateUi();
+
+            _updateStage = UpdateStage.Closing;
+            _launcherUpdateNote = UpdateStatus.Closing;
+            RefreshUpdateUi();
+            AppendLog("[..] " + UpdateStatus.Closing);
+
+            // Let the status paint before the window goes away.
+            await Task.Delay(500);
+
+            _launcherUpdates.Install(msi, release, verified);
+            closing = true;
+
+            AppendLog("[..] The installer is running. Vi Launcher reopens on the new version when it finishes.");
             Close();
         }
         catch (Exception ex)
         {
-            // Declining the administrator prompt surfaces here; the launcher keeps running.
-            _launcherUpdateBusy = false;
-            _launcherUpdateNote = "Update did not start: " + ex.Message;
+            _updateStage = UpdateStage.Failed;
+            _launcherUpdateNote = "Update failed: " + ex.Message +
+                                  $" Vi Launcher {_launcherUpdates.InstalledVersionText} is unchanged.";
             AppendLog("[!!] " + _launcherUpdateNote);
             RefreshUpdateUi();
+        }
+        finally
+        {
+            if (!closing)
+            {
+                _launcherUpdateBusy = false;
+                RefreshUpdateUi();
+            }
         }
     }
 
     private void RefreshUpdateUi()
     {
-        var available = _launcherUpdate != null;
+        var release = _launcherUpdate;
+        var available = release != null;
+        var busy = _launcherUpdateBusy;
 
-        SideUpdateButton.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
-        if (available) SideUpdateButton.Content = "Update to " + _launcherUpdate!.Version.ToString(3);
+        UpdateInstalledVersion.Text = _launcherUpdates.InstalledVersionText;
+        UpdateLatestVersion.Text = _updateLatestVersion?.ToString(3)
+                                   ?? (available ? release!.Version.ToString(3) : "—");
+
+        SideUpdateButton.Visibility = available && !busy ? Visibility.Visible : Visibility.Collapsed;
+        SideUpdateButton.IsEnabled = available && !busy;
+        if (available) SideUpdateButton.Content = "Update to " + release!.Version.ToString(3);
 
         UpdateInstallButton.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
-        UpdateInstallButton.IsEnabled = available && !_launcherUpdateBusy;
-        SideUpdateButton.IsEnabled = available && !_launcherUpdateBusy;
-        UpdateCheckButton.IsEnabled = !_launcherUpdateBusy;
-        UpdateCheckButton.Content = _launcherUpdateBusy ? "Checking…" : "Check for updates";
+        UpdateInstallButton.IsEnabled = available && !busy;
+        UpdateInstallButton.Content =
+            busy && _updateStage == UpdateStage.Downloading ? "Downloading…" : "Update Now";
+
+        UpdateCheckButton.IsEnabled = !busy;
+        UpdateCheckButton.Content =
+            busy && _updateStage == UpdateStage.Checking ? "Checking…" : "Check for Updates";
+
+        UpdateLaterButton.Visibility = available && !busy ? Visibility.Visible : Visibility.Collapsed;
+
+        var downloading = busy && _updateStage == UpdateStage.Downloading;
+        UpdateProgressBar.Visibility = downloading ? Visibility.Visible : Visibility.Collapsed;
+        UpdateProgressText.Visibility = downloading ? Visibility.Visible : Visibility.Collapsed;
+
+        if (downloading && _updateProgress is { } progress)
+        {
+            UpdateProgressBar.Value = progress.Percent;
+
+            var received = $"{progress.Received / 1024d / 1024d:0.0} MB";
+            var total = progress.Total > 0 ? $" of {progress.Total / 1024d / 1024d:0.0} MB" : "";
+            var speed = FormatSpeed(progress.BytesPerSecond);
+
+            UpdateProgressText.Text = $"{progress.Percent}% · {received}{total}" +
+                                      (speed.Length > 0 ? " · " + speed : "");
+        }
+
         AutoUpdateButton.Content = "Auto-update: " + (_config.AutoCheckLauncher ? "ON" : "OFF");
 
-        UpdateStatusText.Text = _launcherUpdateBusy
-            ? "Checking GitHub…"
-            : _launcherUpdateNote.Length > 0
-                ? _launcherUpdateNote
+        var note = _launcherUpdateNote;
+        if (note.Length == 0)
+        {
+            note = available
+                ? UpdateStatus.Available
                 : $"You are running Vi Launcher {LauncherUpdateService.CurrentVersionText}.";
+        }
+
+        UpdateStatusText.Text = note;
+        UpdateStatusText.Foreground = _updateStage switch
+        {
+            UpdateStage.Failed => BadBrush2,
+            UpdateStage.Succeeded => GoodBrush2,
+            UpdateStage.Available => CyanBrush2,
+            _ => MutedBrush2,
+        };
+    }
+
+    private static string FormatSpeed(double bytesPerSecond) =>
+        bytesPerSecond <= 0
+            ? ""
+            : bytesPerSecond >= 1024 * 1024
+                ? $"{bytesPerSecond / 1024d / 1024d:0.0} MB/s"
+                : $"{bytesPerSecond / 1024d:0} KB/s";
+
+    /// <summary>Shows what the elevated helper recorded, so a failed upgrade is never claimed as success.</summary>
+    private void ReportFinishedUpdate()
+    {
+        var result = _launcherUpdates.TakeLastResult();
+        if (result == null) return;
+
+        if (result.Success)
+        {
+            _updateStage = UpdateStage.Succeeded;
+            _launcherUpdateNote =
+                $"{UpdateStatus.Succeeded} Vi Launcher {_launcherUpdates.InstalledVersionText} is installed.";
+            AppendLog($"[ok] {_launcherUpdateNote}");
+
+            if (!string.IsNullOrWhiteSpace(result.InstalledVersion) &&
+                !string.Equals(result.InstalledVersion, _launcherUpdates.InstalledVersionText,
+                    StringComparison.OrdinalIgnoreCase))
+                AppendLog($"[..] The installer reported {result.InstalledVersion}; Windows now lists " +
+                          $"{_launcherUpdates.InstalledVersionText}.");
+
+            return;
+        }
+
+        _updateStage = UpdateStage.Failed;
+
+        var still = string.IsNullOrWhiteSpace(result.InstalledVersion)
+            ? _launcherUpdates.InstalledVersionText
+            : result.InstalledVersion;
+
+        _launcherUpdateNote = "Update failed: " + (result.Message ?? "the installer did not finish.") +
+                              (still.Length > 0 ? $" Vi Launcher {still} is still installed." : "");
+
+        AppendLog("[!!] " + _launcherUpdateNote);
+        if (!string.IsNullOrWhiteSpace(result.MsiLogPath))
+            AppendLog("[..] Windows Installer log: " + result.MsiLogPath);
     }
 
     private void UpdateRunState()

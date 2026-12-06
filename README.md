@@ -49,14 +49,15 @@ The output in `publish\` needs `Data\runners.json` beside `ViLauncher.exe` (copi
 ```powershell
 cd "Vi Launcher"
 dotnet tool install --tool-path .tools wix --version 5.*     # once
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.4.1-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.5.0-x64.msi
 ```
 
 The MSI installs to `C:\Program Files\Vi Launcher`, creates all-users Start Menu and desktop shortcuts
 (so the app is findable in Windows Search for every account), and registers in Settings → Apps for
-uninstall. Bump `Version` in `installer\Package.wxs` and `ViLauncher.csproj` for a new release; the
-`UpgradeCode` stays the same so a newer MSI replaces the older install. The MSI is unsigned, so
-SmartScreen may warn on other PCs.
+uninstall. Every release is an MSI major upgrade: the `UpgradeCode` stays the same and WiX generates a new
+`ProductCode`, so a newer MSI replaces the older install in the same folder instead of sitting beside it.
+`installer\Publish-Release.ps1` builds the MSI, writes its SHA-256 and publishes both for the automatic
+updater. The MSI is unsigned, so SmartScreen may warn on other PCs.
 
 ## Features at a glance
 
@@ -68,7 +69,9 @@ SmartScreen may warn on other PCs.
 - **PortsWatching** — the full Portwatch VI community feed (score, milestone, testers, frame rate),
   refreshed every 5 minutes with new-build badges. Read-only: it never downloads or launches a build.
 - **Settings** — game folder/executable, Discord, data folder, runner list reload, and the launcher's own
-  update (auto-check GitHub at startup, one-click install of a newer release in place).
+  update: auto-check GitHub at startup, then **Update Now** downloads the official MSI, verifies its
+  SHA-256 and identity, and lets Windows Installer major-upgrade the install in place while keeping
+  settings and runner builds.
 - **Console** — live command and game output, also logged to `%LOCALAPPDATA%\ViLauncher\logs\app.log`.
 
 State and cloned sources live in `%LOCALAPPDATA%\ViLauncher\`.

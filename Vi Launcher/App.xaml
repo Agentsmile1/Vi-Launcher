@@ -172,6 +172,26 @@
             <Setter Property="Padding" Value="16"/>
         </Style>
 
+        <!-- Download progress: a thin neon bar instead of the stock grey one -->
+        <Style x:Key="UpdateProgress" TargetType="ProgressBar">
+            <Setter Property="Height" Value="9"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentGradient}"/>
+            <Setter Property="Background" Value="{StaticResource Panel2Brush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="999" ClipToBounds="True">
+                            <Grid>
+                                <Border x:Name="PART_Track"/>
+                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left"
+                                        Background="{TemplateBinding Foreground}" CornerRadius="999"/>
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Card with a thin sunset-gradient outline -->
         <Style x:Key="HeroCard" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource SunsetGradient}"/>

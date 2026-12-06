@@ -10,6 +10,9 @@ public static class Paths
     public static string ConfigFile => Path.Combine(Root, "config.json");
     public static string LogFile => Path.Combine(Root, "logs", "app.log");
 
+    /// <summary>Downloaded launcher installers and the update helper's logs.</summary>
+    public static string Updates => Path.Combine(Root, "updates");
+
     /// <summary>runners.json shipped next to the executable.</summary>
     public static string DataFile => Path.Combine(AppContext.BaseDirectory, "Data", "runners.json");
 
@@ -18,5 +21,6 @@ public static class Paths
         Directory.CreateDirectory(Root);
         Directory.CreateDirectory(Path.Combine(Root, "logs"));
         Directory.CreateDirectory(Path.Combine(Root, "sources"));
+        Directory.CreateDirectory(Updates);
     }
 }

@@ -3,6 +3,69 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
+## 1.5.0 — 2026-12-06
+
+### Changed
+
+- **The launcher updates itself through a real MSI major upgrade.** The old updater downloaded the MSI and
+  let a generated `cmd` file wait for the window; the new one runs the whole Windows Installer cycle. It
+  reads the version Windows Installer has installed (not the file that happens to be running), asks the
+  official `Vi-Launcher` repository for the newest stable release, and offers it only when its
+  `major.minor.build` is newer. The download resumes after an interruption and shows percentage, size and
+  speed. The file is checked twice: its SHA-256 against the digest GitHub publishes for the asset (or a
+  checksum file in the release), then opened as an MSI to confirm it is a real package for Vi Launcher's
+  `UpgradeCode` and the expected version. Nothing is run when a check fails.
+- **The upgrade is Windows Installer's own Major Upgrade.** The installer keeps
+  `UpgradeCode 8F3C2B71-5D64-4A9E-9C1B-2E7A4D6F8B03` forever and gets a new `ProductCode` in every build,
+  so the new MSI replaces the old product in `C:\Program Files\Vi Launcher` instead of sitting beside it.
+  Same-version and older packages are refused by the MSI itself. Nothing in the package owns
+  `%LOCALAPPDATA%\ViLauncher`, so settings, chosen runners and installed builds are untouched.
+- **Settings → Launcher update shows the whole update:** installed and latest version side by side, the
+  status line (Checking for updates..., A new update is available!, Downloading update..., Verifying
+  installer..., Preparing installation..., Closing launcher..., Installing update..., Finalizing
+  installation..., Restarting launcher..., Successfully updated!), a progress bar with percentage and
+  speed, and **Update Now** / **Check for Updates** / **Remind Me Later**. The buttons lock while an update
+  runs, so a double click cannot start two downloads or two installs.
+
+### Added
+
+- **Failure reporting after the restart.** The elevated helper waits for the launcher to exit, refuses to
+  start while another Windows Installer operation holds `Global\_MSIExecute`, runs
+  `msiexec /i ... /passive /norestart` with a verbose log, records the real exit code and the version that
+  ended up installed in `%LOCALAPPDATA%\ViLauncher\updates\last-update.json`, and restarts the launcher
+  through the shell so it does not inherit administrator rights. The next start shows "Successfully
+  updated!" — or names the failure and the version still installed, keeps the installer and the log for a
+  retry, and never claims success. Offline or rate-limited GitHub, a missing asset, an interrupted or
+  corrupted download, a checksum mismatch, a wrong-product installer, low disk space, a declined elevation
+  prompt and Windows Installer errors (1602, 1603, 1618, 1620, 1625, 1633) each produce a readable message.
+- **`installer/Publish-Release.ps1`** builds the single-file exe and the MSI, writes
+  `ViLauncher-<version>-x64.msi.sha256`, and creates the GitHub release with both files, so every release
+  the updater can find also carries a verifiable checksum.
+
+### Fixed
+
+- **A successful upgrade could be reported as a failure.** When the helper could not read the installed
+  version from Add/Remove Programs, it fell back to the executable's informational version, which .NET
+  builds as `1.5.0+<commit>`. That string never matched the release version, so the post-install check could
+  report an error after a clean install. The suffix is now stripped and only `major.minor.build` is
+  compared.
+- **No redundant elevation prompt.** The helper asked Windows for administrator rights even when the
+  launcher was already running elevated; on some systems that second hop fails instead of being a no-op.
+  It now starts directly when the process already has administrator rights and asks only when it does not.
+
+### Verified
+
+- Installed the per-machine MSI, launched it, and upgraded it in place to a 1.5.1 build through the real
+  update helper: one Add/Remove Programs entry before and after, new `ProductCode`, replaced executable,
+  user data in `%LOCALAPPDATA%\ViLauncher` untouched, launcher restarted itself, and the restarted app
+  logged "Successfully updated!". Uninstalling afterwards kept the same user data.
+- Downloading, checksum verification and installer validation were exercised against the published 1.4.1
+  release asset; a modified copy was refused before it could run.
+
+### Install
+
+`ViLauncher-1.5.0-x64.msi`, or let a 1.4.x install update itself from Settings → Launcher update.
+
 ## 1.4.1 — 2026-12-06
 
 ### Fixed
