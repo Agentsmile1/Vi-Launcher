@@ -3,6 +3,17 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
+## 1.4.1 — 2026-12-06
+
+### Fixed
+
+- **Sidebar buttons no longer stay lit after the pointer leaves them.** Home, Runners, PortsWatching and
+  Settings drew their hover tint with a short animation, and a fast pass over several entries could leave
+  that tint frozen on buttons you were not on, so more than one looked selected. Hover and press highlights
+  are now plain template states: only the page you are on keeps the highlight and the sunset bar, every other
+  entry looks normal until you point at it. Every other button in the app (cards, Settings controls, runner
+  actions) uses the same template, so they are fixed too.
+
 ## 1.4.0 — 2026-12-06
 
 ### Added

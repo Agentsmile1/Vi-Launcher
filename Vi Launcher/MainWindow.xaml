@@ -168,7 +168,7 @@
                                         Padding="8,5" Margin="0,9,0,0" Click="HomeChooseGame_Click"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="MIAMI · 1986   v1.4.0" FontFamily="{StaticResource DisplayFont}"
+                        <TextBlock Text="MIAMI · 1986   v1.4.1" FontFamily="{StaticResource DisplayFont}"
                                    FontSize="9.5" Foreground="{StaticResource MutedBrush}" Margin="4,10,0,0"/>
                         <Button x:Name="SideUpdateButton" Style="{StaticResource AccentButton}"
                                 Content="Update Vi Launcher" FontSize="11" Padding="10,6"
