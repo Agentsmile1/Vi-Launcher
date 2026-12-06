@@ -23,7 +23,7 @@ The published folder needs `Data\runners.json` next to `ViLauncher.exe` (it is c
 
 ## Install for all users (Windows Search)
 
-`dist\ViLauncher-1.5.0-x64.msi` installs the app to `C:\Program Files\Vi Launcher` and creates a
+`dist\ViLauncher-1.5.1-x64.msi` installs the app to `C:\Program Files\Vi Launcher` and creates a
 shortcut in the all-users Start Menu, which is what makes it show up in Windows Search for every account
 on the PC, plus a desktop shortcut and an entry in Settings → Apps (uninstall from there).
 
@@ -34,10 +34,10 @@ Rebuild the setup after a new `dotnet publish`:
 dotnet tool install --tool-path .tools wix --version 5.*
 
 # build the MSI (run from the project folder)
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.5.0-x64.msi
+.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.5.1-x64.msi
 ```
 
-Install silently with `msiexec /i dist\ViLauncher-1.5.0-x64.msi` (elevates), or just double-click it.
+Install silently with `msiexec /i dist\ViLauncher-1.5.1-x64.msi` (elevates), or just double-click it.
 The MSI is unsigned, so SmartScreen may warn on other PCs. To publish a release the automatic updater can
 install, use the script in [Publish a release](#publish-a-release-the-updater-can-install).
 
@@ -127,9 +127,9 @@ checks on or off; **Refresh** always forces an immediate check.
 
 ## Discord
 
-`MainWindow.DiscordInviteCode` holds the invite code. The buttons in the sidebar and Settings open the
-Discord app directly through `discord://-/invite/<code>`, and fall back to `https://discord.gg/<code>`
-when the app is not installed.
+`MainWindow.DiscordInviteCode` holds the invite code. The buttons in the sidebar and Settings always open
+`https://discord.gg/<code>` in the default browser; they never try to launch the Discord app through
+`discord://`.
 
 ## Runners
 

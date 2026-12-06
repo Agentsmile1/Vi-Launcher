@@ -3,6 +3,20 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
+## 1.5.1 — 2026-12-06
+
+### Fixed
+
+- **The Discord buttons open the invite in the browser.** "Join our Discord" in the sidebar and in Settings
+  first asked Windows to launch `discord://-/invite/<code>`, which handed the invite to the installed
+  Discord app and failed outright on a PC without it. Both buttons now open
+  `https://discord.gg/Qr6UhhfJp` in the default browser and never try the app, and the invite itself was
+  updated.
+
+### Install
+
+`ViLauncher-1.5.1-x64.msi`, or let an installed 1.5.0 copy update itself from Settings → Launcher update.
+
 ## 1.5.0 — 2026-12-06
 
 ### Changed

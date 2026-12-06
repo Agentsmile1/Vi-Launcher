@@ -16,7 +16,7 @@ namespace ViLauncher;
 
 public partial class MainWindow : Window
 {
-    private const string DiscordInviteCode = "SErkDmdGCT";
+    private const string DiscordInviteCode = "Qr6UhhfJp";
 
     private static readonly Brush CardIdleBrush = new SolidColorBrush(Color.FromRgb(0x19, 0x0E, 0x26));
     private static readonly Brush CardSelectedBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x12, 0x38));
@@ -1029,20 +1029,15 @@ public partial class MainWindow : Window
     {
         AppendLog("[..] Opening the Discord invite…");
 
+        // Always the browser: https://discord.gg is opened by the default browser, so the invite never
+        // hijacks the Discord app or stalls on a machine where it is not installed.
         try
         {
-            Process.Start(new ProcessStartInfo($"discord://-/invite/{DiscordInviteCode}") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo($"https://discord.gg/{DiscordInviteCode}") { UseShellExecute = true });
         }
-        catch
+        catch (Exception ex)
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo($"https://discord.gg/{DiscordInviteCode}") { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                AppendLog("[!!] Could not open Discord: " + ex.Message);
-            }
+            AppendLog("[!!] Could not open Discord: " + ex.Message);
         }
     }
 
