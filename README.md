@@ -13,10 +13,10 @@ The 1.x C#/WPF app it replaced is kept in `Vi Launcher/` for reference.
 |Path|What it is|
 |-|-|
 |`vi-launcher-rs/`|The app: Rust/egui sources, `assets/` art, and the embedded `runners.json` fallback|
-|`Vi%20Launcher/`|The 1.x C#/WPF app (kept for reference), `Data/runners.json`, and the WiX installer source|
+|`Vi%20Launcher/`|The 1.x C#/WPF app (kept for reference), `Data/runners.json`, and the setup.exe installer script|
 |`Vi%20Launcher/README.md`|Full documentation — every page, the runner JSON format, build and installer steps|
-|`Vi%20Launcher/installer/Package.wxs`|WiX 5 MSI definition (per-machine install into `C:\\Program Files\\Vi Launcher`)|
-|`.gitignore`|Build output (`bin/`, `obj/`, `publish/`, `dist/`) and built `.exe`/MSI binaries|
+|`Vi%20Launcher/installer/ViLauncher.iss`|Inno Setup script that builds `ViLauncher-<version>-setup.exe` (per-machine install into `C:\\Program Files\\Vi Launcher`)|
+|`.gitignore`|Build output (`bin/`, `obj/`, `publish/`, `dist/`) and built `.exe`/installer binaries|
 
 Built executables and installers are **not** stored in Git history — attach them to a
 [GitHub Release](../../releases) instead.
@@ -25,7 +25,7 @@ Built executables and installers are **not** stored in Git history — attach th
 
 * Windows 10/11 x64
 * A [Rust toolchain](https://rustup.rs) (`cargo`) to build from source — the result is one native `.exe`
-* [.NET 8 SDK](https://dotnet.microsoft.com/download) only for the WiX CLI and the legacy C# app
+* [.NET 8 SDK](https://dotnet.microsoft.com/download) only for the legacy C# app
 * `winget` for the automatic build-tool installs (Git, Visual Studio C++ Build Tools, Rust, CMake — several
 GB, installed on first use only when a runner needs them)
 
@@ -44,22 +44,21 @@ cargo build --release
 ```
 
 The output is `vi-launcher-rs\target\release\ViLauncher.exe` (about 6 MB). Running it outside an install
-needs `Data\runners.json` beside it; the MSI installs both into `C:\Program Files\Vi Launcher`.
+needs `Data\runners.json` beside it; the setup installs both into `C:\Program Files\Vi Launcher`.
 
 ## Build the installer
 
 ```powershell
 cd "Vi Launcher"
-dotnet tool install --tool-path .tools wix --version 5.\*     # once
-.tools\\wix build installer\\Package.wxs -arch x64 -o dist\\ViLauncher-2.0.1-x64.msi
+.\installer\Publish-Release.ps1 -SkipUpload    # builds dist\ViLauncher-<version>-setup.exe
 ```
 
-The MSI installs to `C:\\Program Files\\Vi Launcher`, creates all-users Start Menu and desktop shortcuts
+The setup installs to `C:\Program Files\Vi Launcher`, creates all-users Start Menu and desktop shortcuts
 (so the app is findable in Windows Search for every account), and registers in Settings → Apps for
-uninstall. Every release is an MSI major upgrade: the `UpgradeCode` stays the same and WiX generates a new
-`ProductCode`, so a newer MSI replaces the older install in the same folder instead of sitting beside it.
-`installer\\Publish-Release.ps1` builds the MSI, writes its SHA-256 and publishes both for the automatic
-updater. The MSI is unsigned, so SmartScreen may warn on other PCs.
+uninstall. Every release shares one `AppId`, so running a newer setup replaces the older install in the
+same folder. `installer\Publish-Release.ps1` builds the setup with Inno Setup (kept in `.tools\InnoSetup6`,
+so nothing is installed system-wide), writes its SHA-256 and publishes both for the automatic updater. The
+setup is unsigned, so SmartScreen may warn on other PCs.
 
 ## Features at a glance
 
@@ -71,8 +70,8 @@ VIctory-NVIDIA) is the first card and the recommended build. Nothing is download
 * **PortsWatching** — the full Portwatch VI community feed (score, milestone, testers, frame rate),
 refreshed every 5 minutes with new-build badges. Read-only: it never downloads or launches a build.
 * **Settings** — game folder/executable, Discord, data folder, runner list reload, and the launcher's own
-update: auto-check GitHub at startup, then **Update Now** downloads the official MSI, verifies its
-SHA-256 and identity, and lets Windows Installer major-upgrade the install in place while keeping
+update: auto-check GitHub at startup, then **Update Now** downloads the official
+`setup.exe`, verifies its SHA-256 and version, and lets it upgrade the install in place while keeping
 settings and runner builds.
 * **Console** — live command and game output, also logged to `%LOCALAPPDATA%\\ViLauncher\\logs\\app.log`.
 

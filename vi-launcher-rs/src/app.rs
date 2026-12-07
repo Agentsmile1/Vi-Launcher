@@ -991,7 +991,7 @@ impl App {
         if update::is_windows_installer_busy() {
             self.update_stage = Stage::Failed;
             self.update_note =
-                "Another Windows Installer operation is running. Let it finish, then try again."
+                "A Vi Launcher setup is already running. Let it finish, then try again."
                     .to_string();
             return;
         }
@@ -1047,36 +1047,19 @@ impl App {
     }
 
     fn report_finished_update(&mut self) {
-        let Some(result) = update::take_result() else {
+        // The setup relaunches the launcher with the version it just installed.
+        let Some(version) = std::env::args().find_map(|arg| {
+            arg.strip_prefix("/updated=")
+                .filter(|value| !value.is_empty())
+                .map(|value| value.to_string())
+        }) else {
             return;
         };
 
-        if result.success {
-            self.just_updated = true;
-            self.update_stage = Stage::Succeeded;
-            self.update_note = format!(
-                "Successfully updated! Vi Launcher {} is installed.",
-                update::installed_version_text()
-            );
-            self.log_line(format!("[ok] {}", self.update_note));
-            return;
-        }
-
-        self.update_stage = Stage::Failed;
-        let still = result
-            .installed_version
-            .clone()
-            .filter(|text| !text.trim().is_empty())
-            .unwrap_or_else(update::installed_version_text);
-
-        self.update_note = format!(
-            "Update failed: {} Vi Launcher {still} is still installed.",
-            result.message.unwrap_or_else(|| "the installer did not finish.".to_string())
-        );
-        self.log_line(format!("[!!] {}", self.update_note));
-        if let Some(path) = result.msi_log_path {
-            self.log_line(format!("[..] Windows Installer log: {path}"));
-        }
+        self.just_updated = true;
+        self.update_stage = Stage::Succeeded;
+        self.update_note = format!("Successfully updated! Vi Launcher {version} is installed.");
+        self.log_line(format!("[ok] {}", self.update_note));
     }
 
     // ------------------------------------------------------------- actions
@@ -1354,7 +1337,7 @@ impl App {
                 };
 
                 self.update_stage = Stage::Closing;
-                self.update_note = "Closing launcher... Windows Installer is upgrading it in place."
+                self.update_note = "Closing launcher... The setup is upgrading it in place."
                     .to_string();
                 self.log_line(format!(
                     "[ok] Installer verified: SHA-256 {}… ({expected_from}).",
@@ -1362,11 +1345,8 @@ impl App {
                 ));
 
                 let verified = update::VerifiedInstaller {
-                    path: path.clone(),
                     sha256,
                     expected_from,
-                    product_code: None,
-                    product_version: None,
                 };
 
                 match update::install(&path, release.version, &verified) {
@@ -1702,7 +1682,7 @@ impl App {
                             body: format!(
                                 "Update Vi Launcher to {}?\n\n\
                                  The official installer is downloaded from GitHub and its SHA-256 checksum and package identity are verified. \
-                                 Vi Launcher then closes and Windows Installer upgrades the installed version in place. Settings, runners and builds in your launcher data folder are kept.\n\n\
+                                 Vi Launcher then closes and the setup upgrades the installed version in place. Settings, runners and builds in your launcher data folder are kept.\n\n\
                                  Windows asks for administrator rights once. Vi Launcher reopens when the upgrade finishes.",
                                 update::version_text(release.version)
                             ),
@@ -3060,7 +3040,7 @@ impl App {
                                     self.confirm = Some(Confirm {
                                         title: "Update Vi Launcher".to_string(),
                                         body: format!(
-                                            "Update Vi Launcher to {}?\n\nThe official installer is downloaded from GitHub, its SHA-256 checksum and package identity are verified, and Windows Installer upgrades the installed version in place. Settings, runners and builds are kept.",
+                                            "Update Vi Launcher to {}?\n\nThe official setup is downloaded from GitHub, its SHA-256 checksum and version are verified, and it upgrades the installed copy in place. Settings, runners and builds are kept.",
                                             update::version_text(release.version)
                                         ),
                                         ok: "Update now".to_string(),

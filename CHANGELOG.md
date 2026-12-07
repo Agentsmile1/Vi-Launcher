@@ -1,7 +1,25 @@
 # Changelog
 
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
-(`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
+(`ViLauncher-<version>-setup.exe`). Windows 10/11 x64 only.
+
+## 2.0.2 — 2026-12-07
+
+### Changed
+
+- **Installs are a `setup.exe` now, not an `.msi`.** The installer is built with Inno Setup from
+  `installer\ViLauncher.iss` as `dist\ViLauncher-<version>-setup.exe`. It installs to the same
+  `C:\Program Files\Vi Launcher` folder with the same Start Menu, desktop and Settings → Apps entries, and
+  upgrades an existing install in place. Run over an older MSI install it removes that MSI product first, so
+  the old entry does not linger next to the new one.
+- **The updater installs the setup directly.** The download is still checked against its published SHA-256
+  and against the version the installer itself reports, then run elevated and silent. The setup closes the
+  launcher, installs, and reopens it with `/updated=<version>`, which shows as **Successfully updated!**
+
+### Note
+
+- Builds 2.0.1 and older look for an `.msi` asset, so they cannot update themselves to this release. Install
+  `ViLauncher-2.0.2-setup.exe` once by hand; releases after it update normally.
 
 ## 2.0.1 — 2026-12-07
 

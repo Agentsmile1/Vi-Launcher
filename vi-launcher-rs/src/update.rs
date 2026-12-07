@@ -3,15 +3,12 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 use crate::config::{self, log};
 use crate::net;
 
 pub const REPO_SLUG: &str = "Agentsmile1/Vi-Launcher";
-pub const REPOSITORY_URL: &str = "https://github.com/Agentsmile1/Vi-Launcher";
-pub const UPGRADE_CODE: &str = "8F3C2B71-5D64-4A9E-9C1B-2E7A4D6F8B03";
 pub const PRODUCT_NAME: &str = "Vi Launcher";
 
 pub type Version = (u32, u32, u32);
@@ -42,10 +39,9 @@ pub fn current_version() -> Version {
 #[derive(Clone, Debug, Default)]
 pub struct InstalledPackage {
     pub version: Option<Version>,
-    pub install_folder: Option<String>,
 }
 
-/// What Windows Installer says is installed, which is the record the MSI major upgrade keys on.
+/// What Add or Remove Programs says is installed for Vi Launcher.
 pub fn installed_package() -> InstalledPackage {
     use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY};
     use winreg::RegKey;
@@ -74,12 +70,8 @@ pub fn installed_package() -> InstalledPackage {
                 .or_else(|_| key.get_value("Version"))
                 .unwrap_or_default();
 
-            let folder: String = key.get_value("InstallLocation").unwrap_or_default();
-            let folder = folder.trim().trim_matches('"').to_string();
-
             return InstalledPackage {
                 version: parse_version(&version_text),
-                install_folder: if folder.is_empty() { None } else { Some(folder) },
             };
         }
     }
@@ -87,7 +79,7 @@ pub fn installed_package() -> InstalledPackage {
     InstalledPackage::default()
 }
 
-/// The version to compare releases against: what Windows Installer has installed, else this exe.
+/// The version to compare releases against: what Add or Remove Programs says, else this exe.
 pub fn installed_version() -> Version {
     installed_package().version.unwrap_or_else(current_version)
 }
@@ -97,17 +89,6 @@ pub fn installed_version_text() -> String {
         Some(version) => version_text(version),
         None => format!("{} (not installed)", version_text(current_version())),
     }
-}
-
-/// Where the upgraded launcher will live, so the helper can restart the new build.
-pub fn launcher_exe() -> PathBuf {
-    if let Some(folder) = installed_package().install_folder {
-        let candidate = Path::new(&folder).join("ViLauncher.exe");
-        if candidate.exists() {
-            return candidate;
-        }
-    }
-    std::env::current_exe().unwrap_or_else(|_| config::exe_dir().join("ViLauncher.exe"))
 }
 
 // --------------------------------------------------------------- releases
@@ -133,11 +114,8 @@ pub struct UpdateProgress {
 
 #[derive(Clone, Debug)]
 pub struct VerifiedInstaller {
-    pub path: PathBuf,
     pub sha256: String,
     pub expected_from: String,
-    pub product_code: Option<String>,
-    pub product_version: Option<String>,
 }
 
 fn trusted_url(url: &str) -> bool {
@@ -151,7 +129,7 @@ fn trusted_url(url: &str) -> bool {
 
 fn is_installer(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
-    lower.ends_with(".msi") && lower.contains("vilauncher")
+    lower.ends_with(".exe") && lower.contains("vilauncher") && lower.contains("setup")
 }
 
 fn is_checksum_file(name: &str) -> bool {
@@ -497,96 +475,43 @@ fn resolve_checksum(release: &LauncherRelease) -> (Option<String>, String) {
     }
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct MsiInfo {
-    pub product_name: Option<String>,
-    pub product_code: Option<String>,
-    pub upgrade_code: Option<String>,
-    pub product_version: Option<String>,
-}
-
-/// Reads an MSI's Property table through msi.dll, so a wrong product or version is refused.
-pub fn msi_identity(path: &Path) -> Option<MsiInfo> {
-    use std::ptr;
-
-    #[link(name = "msi")]
-    extern "system" {
-        fn MsiOpenDatabaseW(path: *const u16, persist: *const u16, database: *mut isize) -> u32;
-        fn MsiDatabaseOpenViewW(database: isize, query: *const u16, view: *mut isize) -> u32;
-        fn MsiViewExecute(view: isize, record: isize) -> u32;
-        fn MsiViewFetch(view: isize, record: *mut isize) -> u32;
-        fn MsiRecordGetStringW(record: isize, field: u32, value: *mut u16, length: *mut u32) -> u32;
-        fn MsiCloseHandle(handle: isize) -> u32;
-    }
-
-    fn wide(text: &str) -> Vec<u16> {
-        text.encode_utf16().chain(std::iter::once(0)).collect()
-    }
-
-    fn read_property(database: isize, name: &str) -> Option<String> {
-        unsafe {
-            let query = wide(&format!("SELECT `Value` FROM `Property` WHERE `Property`='{name}'"));
-            let mut view: isize = 0;
-            if MsiDatabaseOpenViewW(database, query.as_ptr(), &mut view) != 0 || view == 0 {
-                return None;
-            }
-            if MsiViewExecute(view, 0) != 0 {
-                MsiCloseHandle(view);
-                return None;
-            }
-
-            let mut record: isize = 0;
-            if MsiViewFetch(view, &mut record) != 0 || record == 0 {
-                MsiCloseHandle(view);
-                return None;
-            }
-
-            let mut buffer = vec![0u16; 512];
-            let mut length: u32 = buffer.len() as u32;
-            let ok = MsiRecordGetStringW(record, 1, buffer.as_mut_ptr(), &mut length) == 0;
-
-            MsiCloseHandle(record);
-            MsiCloseHandle(view);
-
-            if !ok {
-                return None;
-            }
-            let value = String::from_utf16_lossy(&buffer[..(length as usize).min(511)]).trim().to_string();
-            if value.is_empty() { None } else { Some(value) }
-        }
-    }
-
-    // An .msi is an OLE compound document; anything else (an HTML error page) is not a package.
-    let header = {
-        let mut file = fs::File::open(path).ok()?;
-        let mut header = [0u8; 8];
-        file.read_exact(&mut header).ok()?;
-        header
+/// The file version a setup.exe reports, so an installer for a different build is refused.
+fn exe_version(path: &Path) -> Option<Version> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO,
     };
-    if header != [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1] {
-        return None;
-    }
 
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
     unsafe {
-        let path_wide = wide(&path.to_string_lossy());
-        let mut database: isize = 0;
-        if MsiOpenDatabaseW(path_wide.as_ptr(), ptr::null(), &mut database) != 0 || database == 0 {
+        let mut handle: u32 = 0;
+        let size = GetFileVersionInfoSizeW(wide.as_ptr(), &mut handle);
+        if size == 0 {
             return None;
         }
 
-        let info = MsiInfo {
-            product_name: read_property(database, "ProductName"),
-            product_code: read_property(database, "ProductCode"),
-            upgrade_code: read_property(database, "UpgradeCode"),
-            product_version: read_property(database, "ProductVersion"),
-        };
+        let mut buffer = vec![0u8; size as usize];
+        if GetFileVersionInfoW(wide.as_ptr(), 0, size, buffer.as_mut_ptr().cast()) == 0 {
+            return None;
+        }
 
-        MsiCloseHandle(database);
-        Some(info)
+        let mut info: *mut std::ffi::c_void = std::ptr::null_mut();
+        let mut length: u32 = 0;
+        let query: Vec<u16> = "\\".encode_utf16().chain(std::iter::once(0)).collect();
+        if VerQueryValueW(buffer.as_ptr().cast(), query.as_ptr(), &mut info, &mut length) == 0 || info.is_null() {
+            return None;
+        }
+
+        let fixed = &*(info as *const VS_FIXEDFILEINFO);
+        Some((
+            (fixed.dwFileVersionMS >> 16) & 0xffff,
+            fixed.dwFileVersionMS & 0xffff,
+            (fixed.dwFileVersionLS >> 16) & 0xffff,
+        ))
     }
 }
 
-/// Verifies the download: size, SHA-256 against the published checksum, and MSI identity.
+/// Verifies the download: size, SHA-256 against the published checksum, and the setup's version.
 pub fn verify_installer(path: &Path, release: &LauncherRelease) -> Result<VerifiedInstaller, String> {
     let meta = fs::metadata(path).map_err(|_| "The downloaded installer is missing.".to_string())?;
     if meta.len() == 0 {
@@ -617,56 +542,55 @@ pub fn verify_installer(path: &Path, release: &LauncherRelease) -> Result<Verifi
         );
     }
 
-    let package = msi_identity(path)
-        .ok_or_else(|| "The downloaded file is not a valid Windows Installer package, so it was not run.".to_string())?;
+    let reported = exe_version(path);
+    let reported_text = reported.map(version_text);
 
-    if !package
-        .upgrade_code
-        .as_deref()
-        .unwrap_or("")
-        .eq_ignore_ascii_case(UPGRADE_CODE)
-    {
-        return Err("The downloaded installer is for a different product, so it was not run.".to_string());
-    }
-
-    let package_version = package
-        .product_version
-        .as_deref()
-        .and_then(parse_version);
-
-    if package_version != Some(release.version) {
+    if reported != Some(release.version) {
         return Err(format!(
             "The installer reports version {} instead of {}.",
-            package.product_version.unwrap_or_else(|| "unknown".to_string()),
+            reported_text.clone().unwrap_or_else(|| "unknown".to_string()),
             version_text(release.version)
         ));
     }
 
     Ok(VerifiedInstaller {
-        path: path.to_path_buf(),
         sha256,
         expected_from,
-        product_code: package.product_code,
-        product_version: package.product_version,
     })
 }
 
 // --------------------------------------------------------------- installer
 
-/// True when Windows Installer already has an operation running (Global\_MSIExecute).
+/// True when a Vi Launcher setup is already running, so a second install cannot overlap.
 pub fn is_windows_installer_busy() -> bool {
-    use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::Threading::OpenMutexW;
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
 
-    let name: Vec<u16> = "Global\\_MSIExecute\0".encode_utf16().collect();
     unsafe {
-        let handle = OpenMutexW(0x0010_0000, 0, name.as_ptr());
-        if handle.is_null() {
-            false
-        } else {
-            CloseHandle(handle);
-            true
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot == INVALID_HANDLE_VALUE {
+            return false;
         }
+
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+
+        let mut busy = false;
+        let mut more = Process32FirstW(snapshot, &mut entry) != 0;
+        while more {
+            let name = String::from_utf16_lossy(&entry.szExeFile);
+            if name.trim_end_matches('\0').eq_ignore_ascii_case("ViLauncherSetup.exe") {
+                busy = true;
+                break;
+            }
+            more = Process32NextW(snapshot, &mut entry) != 0;
+        }
+
+        CloseHandle(snapshot);
+        busy
     }
 }
 
@@ -699,247 +623,28 @@ pub fn is_elevated() -> bool {
     }
 }
 
-#[derive(Deserialize, Debug, Default)]
-#[serde(rename_all = "PascalCase", default)]
-pub struct UpdateResult {
-    pub success: bool,
-    pub exit_code: i32,
-    pub message: Option<String>,
-    pub previous_version: Option<String>,
-    pub installed_version: Option<String>,
-    pub msi_log_path: Option<String>,
-}
-
-pub fn result_file() -> PathBuf {
-    config::updates_dir().join("last-update.json")
-}
-
-/// Reads and consumes the helper's result, so it is reported exactly once.
-pub fn take_result() -> Option<UpdateResult> {
-    let path = result_file();
-    if !path.exists() {
-        return None;
-    }
-
-    let text = fs::read_to_string(&path).ok();
-    let _ = fs::remove_file(&path);
-    text.and_then(|text| serde_json::from_str(&text).ok())
-}
-
-fn ps_quote(value: &str) -> String {
-    value.replace('\'', "''")
-}
-
-fn helper_script(msi: &Path, launcher: &Path, target: Version, previous: Option<Version>) -> String {
-    let updates = config::updates_dir();
-    let self_log = updates.join("update.log");
-    let msi_log = updates.join("msi-install.log");
-    let result = result_file();
-
-    let template = r#"# Vi Launcher update helper (generated by the launcher). Runs once, elevated, then removes itself.
-$ErrorActionPreference = 'Stop'
-
-$msi         = '@@MSI@@'
-$launcherPid = @@PID@@
-$exePath     = '@@EXE@@'
-$product     = '@@PRODUCT@@'
-$expected    = '@@EXPECTED@@'
-$previous    = '@@PREVIOUS@@'
-$resultFile  = '@@RESULT@@'
-$selfLog     = '@@SELFLOG@@'
-$msiLog      = '@@MSILOG@@'
-$updates     = '@@UPDATES@@'
-
-function Write-Log([string]$text) {
-    $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-    try { Add-Content -LiteralPath $selfLog -Value ("$stamp  $text") -Encoding UTF8 } catch { }
-}
-
-function Get-InstalledVersion {
-    foreach ($viewName in @('Registry64', 'Registry32')) {
-        $base = $null; $uninstall = $null
-        try {
-            $view = [Microsoft.Win32.RegistryView]::$viewName
-            $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $view)
-            $uninstall = $base.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')
-            if ($null -eq $uninstall) { continue }
-            foreach ($name in $uninstall.GetSubKeyNames()) {
-                $key = $uninstall.OpenSubKey($name)
-                if ($null -eq $key) { continue }
-                try {
-                    if ([string]$key.GetValue('DisplayName') -eq $product) {
-                        $value = [string]$key.GetValue('DisplayVersion')
-                        if ($value) { return $value.Trim() }
-                    }
-                } finally { $key.Dispose() }
-            }
-        } catch { } finally {
-            if ($null -ne $uninstall) { $uninstall.Dispose() }
-            if ($null -ne $base) { $base.Dispose() }
-        }
-    }
-    if (Test-Path -LiteralPath $exePath) {
-        try {
-            $value = [string](Get-Item -LiteralPath $exePath).VersionInfo.ProductVersion
-            if ($value) { return (($value.Trim() -split '[+-]')[0]) }
-        } catch { }
-    }
-    return ''
-}
-
-function Save-Result([bool]$ok, [int]$code, [string]$message) {
-    $data = [ordered]@{
-        Success          = $ok
-        ExitCode         = $code
-        Message          = $message
-        PreviousVersion  = $previous
-        InstalledVersion = (Get-InstalledVersion)
-        CompletedUtc     = (Get-Date).ToUniversalTime().ToString('o')
-        MsiLogPath       = $msiLog
-    }
-    try { $data | ConvertTo-Json | Set-Content -LiteralPath $resultFile -Encoding UTF8 } catch { }
-}
-
-function Test-InstallerBusy {
-    try {
-        $mutex = [System.Threading.Mutex]::OpenExisting('Global\_MSIExecute')
-        $mutex.Dispose()
-        return $true
-    } catch [System.Threading.WaitHandleCannotBeOpenedException] { return $false
-    } catch { return $true }
-}
-
-try {
-    Write-Log "Update to $expected requested (installed: $previous)."
-    if (-not (Test-Path -LiteralPath $msi)) {
-        Save-Result $false 1603 'The downloaded installer is missing, so nothing was installed.'
-        exit 1603
-    }
-
-    # Windows cannot replace a running executable: wait for the launcher that started this helper.
-    $deadline = (Get-Date).AddSeconds(120)
-    while ((Get-Date) -lt $deadline) {
-        if ($null -eq (Get-Process -Id $launcherPid -ErrorAction SilentlyContinue)) { break }
-        Start-Sleep -Milliseconds 300
-    }
-    if ($null -ne (Get-Process -Id $launcherPid -ErrorAction SilentlyContinue)) {
-        Save-Result $false 1601 'Vi Launcher did not close, so the update was not started. Close it and try again.'
-        exit 1601
-    }
-
-    $waited = 0
-    while ((Test-InstallerBusy) -and $waited -lt 120) {
-        if ($waited -eq 0) { Write-Log 'Another Windows Installer operation is running; waiting for it.' }
-        Start-Sleep -Seconds 2
-        $waited += 2
-    }
-    if (Test-InstallerBusy) {
-        Save-Result $false 1618 'Another installation is still running, so the update was not started.'
-        exit 1618
-    }
-
-    Write-Log 'Installing update...'
-    $installer = Start-Process -FilePath 'msiexec.exe' `
-        -ArgumentList @('/i', ('"' + $msi + '"'), '/passive', '/norestart', '/l*v', ('"' + $msiLog + '"')) `
-        -Wait -PassThru
-
-    $code = [int]$installer.ExitCode
-    Write-Log "Windows Installer finished with exit code $code."
-
-    $installed = Get-InstalledVersion
-    $succeeded = ($code -eq 0 -or $code -eq 3010 -or $code -eq 1641)
-    if (-not $succeeded) {
-        $message = switch ($code) {
-            1602 { 'The installation was cancelled.' }
-            1603 { 'Windows Installer could not complete the installation.' }
-            1618 { 'Another installation was running, so the update was not applied.' }
-            1625 { 'System policy blocked the installation.' }
-            1633 { 'This installer does not support this processor architecture.' }
-            default { "Windows Installer failed with exit code $code." }
-        }
-        Save-Result $false $code $message
-        exit $code
-    }
-
-    if ($installed -and $installed.Trim() -ne $expected.Trim()) {
-        $message = "Windows Installer finished, but the installed version is $installed instead of $expected."
-        Save-Result $false 1603 $message
-        exit 1603
-    }
-
-    Write-Log "Vi Launcher $installed is installed. Removing the downloaded installer."
-    try { Remove-Item -LiteralPath $msi -Force -ErrorAction SilentlyContinue } catch { }
-    try { Get-ChildItem -LiteralPath $updates -Filter '*.msi' -File -ErrorAction SilentlyContinue |
-            Remove-Item -Force -ErrorAction SilentlyContinue } catch { }
-
-    Save-Result $true $code "Vi Launcher $installed is installed."
-
-    # Restart through the shell, so the new launcher does not inherit this helper's admin token.
-    if (Test-Path -LiteralPath $exePath) {
-        try {
-            Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $exePath + '"')
-            Start-Sleep -Seconds 2
-            $processName = [System.IO.Path]::GetFileNameWithoutExtension($exePath)
-            if ($null -eq (Get-Process -Name $processName -ErrorAction SilentlyContinue)) {
-                Start-Process -FilePath $exePath -WorkingDirectory (Split-Path -Parent $exePath)
-            }
-            Write-Log "Restarted Vi Launcher from $exePath."
-        } catch { Write-Log "Restart failed: $($_.Exception.Message)" }
-    }
-} catch {
-    Write-Log "Update helper failed: $($_.Exception.Message)"
-    Save-Result $false 1603 ('The update helper failed: ' + $_.Exception.Message)
-} finally {
-    try { Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue } catch { }
-}
-"#;
-
-    template
-        .replace("@@MSI@@", &ps_quote(&msi.to_string_lossy()))
-        .replace("@@PID@@", &std::process::id().to_string())
-        .replace("@@EXE@@", &ps_quote(&launcher.to_string_lossy()))
-        .replace("@@PRODUCT@@", &ps_quote(PRODUCT_NAME))
-        .replace("@@EXPECTED@@", &ps_quote(&version_text(target)))
-        .replace("@@PREVIOUS@@", &ps_quote(&previous.map(version_text).unwrap_or_default()))
-        .replace("@@RESULT@@", &ps_quote(&result.to_string_lossy()))
-        .replace("@@SELFLOG@@", &ps_quote(&self_log.to_string_lossy()))
-        .replace("@@MSILOG@@", &ps_quote(&msi_log.to_string_lossy()))
-        .replace("@@UPDATES@@", &ps_quote(&updates.to_string_lossy()))
-}
-
-/// Writes and starts the elevated helper. Returns only once it is running; the caller then exits.
-pub fn install(msi: &Path, target: Version, verified: &VerifiedInstaller) -> Result<(), String> {
+/// Starts the setup.exe elevated and silent. Returns once it runs; the caller then exits.
+pub fn install(setup: &Path, _target: Version, verified: &VerifiedInstaller) -> Result<(), String> {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
 
     if is_windows_installer_busy() {
-        return Err("Another Windows Installer operation is running. Let it finish, then try again.".to_string());
+        return Err("A Vi Launcher setup is already running. Let it finish, then try again.".to_string());
     }
 
-    let folder = config::updates_dir();
-    fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
-
-    let checksum_now = sha256_file(msi)?;
+    let checksum_now = sha256_file(setup)?;
     if !checksum_now.eq_ignore_ascii_case(&verified.sha256) {
         return Err("The downloaded installer changed on disk, so it was not run.".to_string());
     }
 
-    let _ = fs::remove_file(result_file());
-
-    let script = folder.join(format!("apply-update-{}.ps1", version_text(target)));
-    fs::write(&script, helper_script(msi, &launcher_exe(), target, Some(installed_version())))
-        .map_err(|err| format!("The update helper could not be written: {err}"))?;
-
     let wide = |text: &str| -> Vec<u16> { text.encode_utf16().chain(std::iter::once(0)).collect() };
 
     let operation = wide("open");
-    let file = wide("powershell.exe");
-    let parameters = wide(&format!(
-        "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{}\"",
-        script.display()
-    ));
-    let directory = wide(&folder.to_string_lossy());
+    let runas = wide("runas");
+    let file = wide(&setup.to_string_lossy());
+    let parameters = wide("/VERYSILENT /SUPPRESSMSGBOXES /NORESTART");
+    let directory = wide(&setup.parent().unwrap_or(Path::new(".")).to_string_lossy());
 
-    let verb = if is_elevated() { operation } else { wide("runas") };
+    let verb = if is_elevated() { operation } else { runas };
 
     let result = unsafe {
         ShellExecuteW(
@@ -948,7 +653,7 @@ pub fn install(msi: &Path, target: Version, verified: &VerifiedInstaller) -> Res
             file.as_ptr(),
             parameters.as_ptr(),
             directory.as_ptr(),
-            0,
+            1,
         )
     } as isize;
 
@@ -957,7 +662,7 @@ pub fn install(msi: &Path, target: Version, verified: &VerifiedInstaller) -> Res
         let message = if result == 5 || result == 0 {
             "Administrator rights were declined, so the update was not installed."
         } else {
-            "The update could not start."
+            "The setup could not start."
         };
         return Err(message.to_string());
     }

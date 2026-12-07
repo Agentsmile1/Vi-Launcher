@@ -23,46 +23,43 @@ The published folder needs `Data\runners.json` next to `ViLauncher.exe` (it is c
 
 ## Install for all users (Windows Search)
 
-`dist\ViLauncher-1.6.2-x64.msi` installs the app to `C:\Program Files\Vi Launcher` and creates a
+`dist\ViLauncher-<version>-setup.exe` installs the app to `C:\Program Files\Vi Launcher` and creates a
 shortcut in the all-users Start Menu, which is what makes it show up in Windows Search for every account
 on the PC, plus a desktop shortcut and an entry in Settings → Apps (uninstall from there).
 
-Rebuild the setup after a new `dotnet publish`:
+The installer is an Inno Setup script built against the Rust build:
 
 ```powershell
-# one-time: WiX CLI as a project-local tool (no system install)
-dotnet tool install --tool-path .tools wix --version 5.*
-
-# build the MSI (run from the project folder)
-.tools\wix build installer\Package.wxs -arch x64 -o dist\ViLauncher-1.6.2-x64.msi
+cd "Vi Launcher"
+.\installer\Publish-Release.ps1 -SkipUpload
 ```
 
-Install silently with `msiexec /i dist\ViLauncher-1.6.2-x64.msi` (elevates), or just double-click it.
-The MSI is unsigned, so SmartScreen may warn on other PCs. To publish a release the automatic updater can
+The script keeps its compiler in `.tools\InnoSetup6`, so nothing is installed system-wide. Install silently
+with `ViLauncher-<version>-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`, or just double-click it.
+The setup is unsigned, so SmartScreen may warn on other PCs. To publish a release the automatic updater can
 install, use the script in [Publish a release](#publish-a-release-the-updater-can-install).
 
 ## Automatic updates
 
 The launcher updates itself from the official GitHub releases — no manual exe swapping.
 
-1. On start (and from **Settings → Launcher update**) it reads the installed version from Windows
-   Installer's own Add/Remove Programs entry, asks `Agentsmile1/Vi-Launcher` for the newest stable release
-   and compares `major.minor.build`.
-2. **Update Now** downloads `ViLauncher-<version>-x64.msi` into `%LOCALAPPDATA%\ViLauncher\updates\`,
+1. On start (and from **Settings → Launcher update**) it reads the installed version from the Add or
+   Remove Programs entry, asks `Agentsmile1/Vi-Launcher` for the newest stable release and compares
+   `major.minor.build`.
+2. **Update Now** downloads `ViLauncher-<version>-setup.exe` into `%LOCALAPPDATA%\ViLauncher\updates\`,
    resuming a partial download, and shows percentage, size and speed.
 3. The file is verified before anything runs: its SHA-256 against the digest GitHub publishes for the
-   asset (or a `.sha256` file in the release), then its MSI identity — a real package, this product's
-   `UpgradeCode`, and the version the release claims. A mismatch stops the update and keeps the installer.
-4. The launcher closes; an elevated helper waits for it (and for any other Windows Installer operation),
-   runs `msiexec /i ... /passive /norestart /l*v`, and Windows Installer performs the **major upgrade**:
-   the old product is removed and the new one installed into the same folder.
-5. The helper checks the real exit code and the version now installed, writes
-   `updates\last-update.json`, and restarts Vi Launcher through the shell (not elevated). The next start
-   shows **Successfully updated!**, or the failure and the version still installed.
+   asset (or a `.sha256` file in the release), then the version the setup itself reports. A mismatch stops
+   the update and keeps the download.
+4. The launcher closes and starts the setup elevated and silent. The setup closes any running launcher,
+   removes an old Windows Installer install if one is still there, and installs the new build into the
+   same folder.
+5. The setup restarts Vi Launcher through the shell (not elevated) with `/updated=<version>`, and the next
+   start shows **Successfully updated!**.
 
-Settings and runner builds live in `%LOCALAPPDATA%\ViLauncher\`, outside the MSI's ownership, so an
-upgrade or uninstall never deletes them. Diagnostics: `updates\update.log` (helper),
-`updates\msi-install.log` (verbose Windows Installer log), `logs\app.log` (launcher).
+Settings and runner builds live in `%LOCALAPPDATA%\ViLauncher\`, outside the install folder, so an
+upgrade or uninstall never deletes them. Diagnostics: `logs\app.log` (launcher) and a Windows Installer
+log (`updates\msi-install.log`) left by an older MSI update.
 
 ## Publish a release the updater can install
 
@@ -70,9 +67,9 @@ The updater trusts only `Agentsmile1/Vi-Launcher`, and it refuses to run an inst
 cannot verify. GitHub adds a `sha256:` digest to every uploaded release asset, and the script below also
 publishes a `.sha256` file.
 
-1. Bump `<Version>` in `ViLauncher.csproj`, `Version` in `installer\Package.wxs`, and the `v…` in the
-   sidebar footer. **Never change `UpgradeCode`** — it is the identity every later release upgrades. Do not
-   pin `ProductCode`; WiX generates a fresh one per build, which is what a major upgrade needs.
+1. Bump `<Version>` in `ViLauncher.csproj`, `VERSION` in `vi-launcher-rs\src\config.rs`, `version` in
+   `vi-launcher-rs\Cargo.toml`, and the `v…` in the sidebar footer. **Never change the `AppId`** in
+   `installer\ViLauncher.iss` — it is the identity every later setup upgrades.
 2. Add the version to `CHANGELOG.md`.
 3. Build and publish:
 
@@ -80,15 +77,14 @@ publishes a `.sha256` file.
    cd "Vi Launcher"
    .\installer\Publish-Release.ps1              # publish + checksum + GitHub release
    .\installer\Publish-Release.ps1 -Draft       # draft first, publish from GitHub when ready
-   .\installer\Publish-Release.ps1 -SkipUpload  # local MSI + .sha256 only
+   .\installer\Publish-Release.ps1 -SkipUpload  # local setup.exe + .sha256 only
    ```
 
 4. The release must be stable (not draft, not marked prerelease) and carry
-   `ViLauncher-<version>-x64.msi`. The updater looks for a `.msi` with `vilauncher` in its name, prefers the
-   Windows x64 asset, and never downloads from anywhere but GitHub.
+   `ViLauncher-<version>-setup.exe`. The updater looks for a `.exe` with `vilauncher` and `setup` in its
+   name, prefers the Windows x64 asset, and never downloads from anywhere but GitHub.
 
-Reusing a version is rejected by the MSI (`AllowSameVersionUpgrades="no"`), so every release needs a
-higher `major.minor.build`.
+The updater only offers newer versions, so every release needs a higher `major.minor.build`.
 
 ## What it does
 
@@ -108,7 +104,7 @@ higher `major.minor.build`.
   While the app is open it re-checks the feed every 5 minutes on its own, flags anything new with a
   **new** badge and a banner, and puts the count on the PortsWatching sidebar entry.
   Read-only — this page never downloads or launches a build.
-- **Settings** — game folder and executable, community Discord, launcher data folder, reload the runner list, and **Launcher update**: installed and latest version, **Update Now** (download → SHA-256 check → MSI major upgrade → restart), **Check for Updates** and **Remind Me Later**, plus an auto-check switch for startup.
+- **Settings** — game folder and executable, community Discord, launcher data folder, reload the runner list, and **Launcher update**: installed and latest version, **Update Now** (download → SHA-256 check → setup upgrade → restart), **Check for Updates** and **Remind Me Later**, plus an auto-check switch for startup.
 - **Console** — every command and the game's own output, streamed live; it is also written to `%LOCALAPPDATA%\ViLauncher\logs\app.log`.
 
 The window opens with a fade, pages slide in, cards and port rows glide on hover, and buttons animate
