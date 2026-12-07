@@ -87,6 +87,7 @@ content you legally own.
 ## Credits
 
 Took inspiration of the UI from here [https://github.com/dazacode/vilauncher](https://github.com/dazacode/vilauncher)
+Took logic from [https://github.com/isaac-btw/AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher)
 
 Some of the photos are from rockstar games!
 
