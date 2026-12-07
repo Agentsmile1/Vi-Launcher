@@ -10,3 +10,6 @@ dist/
 # Built launchers (ship these via GitHub Releases, not in Git)
 americas/
 *.exe
+
+# Rust launcher build output
+vi-launcher-rs/target/

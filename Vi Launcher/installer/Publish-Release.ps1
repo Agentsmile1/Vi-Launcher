@@ -7,7 +7,7 @@
       .\installer\Publish-Release.ps1 -Draft       # create it as a draft first
       .\installer\Publish-Release.ps1 -SkipUpload  # build the MSI and .sha256 only
 
-  Needs the .NET 8 SDK, the WiX CLI at .tools\wix.exe, and a signed-in GitHub CLI (`gh`).
+  Needs the Rust toolchain (cargo), the WiX CLI at .tools\wix.exe, and a signed-in GitHub CLI (`gh`).
 #>
 param(
     [string]$Version,
@@ -38,10 +38,22 @@ try {
 
     Write-Host "Publishing Vi Launcher $Version"
 
-    dotnet publish ViLauncher.csproj -c Release -r win-x64 --self-contained true `
-        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-        -p:PublishReadyToRun=true -o publish
-    if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
+    # 2.0.0 and newer ship the Rust build from vi-launcher-rs instead of the .NET app.
+    $rust = Join-Path (Split-Path -Parent $project) 'vi-launcher-rs'
+    Push-Location $rust
+    try {
+        cargo build --release
+        if ($LASTEXITCODE -ne 0) { throw 'cargo build failed.' }
+    } finally {
+        Pop-Location
+    }
+
+    # The MSI takes publish\ViLauncher.exe and publish\Data\runners.json, so build that layout fresh.
+    $publishDir = Join-Path $project 'publish'
+    if (Test-Path -LiteralPath $publishDir) { Remove-Item -LiteralPath $publishDir -Recurse -Force }
+    New-Item -ItemType Directory -Path (Join-Path $publishDir 'Data') -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $rust 'target\release\ViLauncher.exe') -Destination $publishDir
+    Copy-Item -LiteralPath (Join-Path $project 'Data\runners.json') -Destination (Join-Path $publishDir 'Data')
 
     New-Item -ItemType Directory -Path (Join-Path $project 'dist') -Force | Out-Null
 

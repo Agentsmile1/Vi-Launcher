@@ -3,6 +3,30 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
+## 2.0.0 — 2026-12-07
+
+### Changed
+
+- **Vi Launcher is now a native Rust app.** The whole launcher — runner install/update/build/launch, the
+  Portwatch feed, avatars, settings, console, and the MSI self-update — has been rewritten from C#/WPF to
+  Rust on an [egui](https://github.com/emilk/egui) renderer. There is no .NET runtime and no WebView inside
+  the app any more, and the window, layout and behaviour are the same, page for page.
+- **It starts faster and uses less memory.** Measured on the same PC, back to back: the window appears in
+  **~140 ms** instead of ~580 ms (15 s on a first run that unpacks the single-file .NET exe), working set is
+  **~124 MB** instead of ~174 MB, and the process runs 14 threads instead of 33. The executable is **6.2 MB**
+  instead of 162.7 MB.
+- **The window is per-monitor DPI aware and fits the display.** The window is sized from the real screen DPI
+  and work area instead of fixed pixels, so on a 150%-scaled screen the right edge of the nav bar and the
+  console panel are no longer drawn outside the window.
+- **Upgrading keeps everything.** The MSI keeps the same `UpgradeCode`, so 2.0.0 replaces 1.x in place.
+  Settings, cached avatars, logs and built runner sources live in `%LOCALAPPDATA%\ViLauncher` exactly as
+  before, and `Data\runners.json`, `config.json` and `logs\app.log` keep their formats — an existing 1.6.x
+  install upgrades without losing anything.
+
+### Install
+
+`ViLauncher-2.0.0-x64.msi`, or let an installed 1.6.x copy update itself from Settings → Launcher update.
+
 ## 1.6.2 — 2026-12-06
 
 ### Fixed

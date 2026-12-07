@@ -1,0 +1,115 @@
+[
+  {
+    "id": "darner",
+    "name": "Darner",
+    "gitUrl": "https://github.com/tyr0nsur/Darner.git",
+    "dependencies": [
+      { "name": "Git", "wingetId": "Git.Git", "check": "command:git" },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      { "name": "Rust (rustup)", "wingetId": "Rustlang.Rustup", "check": "command:cargo" }
+    ],
+    "buildCommands": ["cargo build --release --workspace"],
+    "exe": "darner.exe",
+    "launchArgs": "play \"{gameExe}\"",
+    "notes": "Recommended port. Formerly VIctory-NVIDIA, now Darner: the newest darner.exe comes from the GitHub mirror and the launcher checks it on every start and updates itself. Put your own game dump's game_scarlett_master.exe here first - Darner ships no game files.",
+    "autoUpdate": true,
+    "recommended": {
+      "nvidia": {
+        "summary": "DLSS Quality on the Series X picture, which is Darner's own default passed explicitly.",
+        "env": [
+          { "name": "DARNER_DLSS", "value": "1" },
+          { "name": "DARNER_DLSS_MODE", "value": "quality" }
+        ]
+      }
+    }
+  },
+  {
+    "id": "revictory",
+    "name": "ReVIctory",
+    "gitUrl": "https://github.com/ReTerryDavis/ReVIctory.git",
+    "dependencies": [
+      { "name": "Git", "wingetId": "Git.Git", "check": "command:git" },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      { "name": "Rust (rustup)", "wingetId": "Rustlang.Rustup", "check": "command:cargo" }
+    ],
+    "buildCommands": ["cargo build --locked --release -p victory"],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Builds from source. Xbox console mode is passed on the command line.",
+    "consoleArgs": { "x": "--console series-x", "s": "--console series-s" },
+    "recommended": {}
+  },
+  {
+    "id": "sandbar",
+    "name": "VIctory - SandBar",
+    "gitUrl": "https://github.com/SandBar-developer/VIctory-SandBar.git",
+    "dependencies": [
+      { "name": "Git", "wingetId": "Git.Git", "check": "command:git" },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      { "name": "Rust (rustup)", "wingetId": "Rustlang.Rustup", "check": "command:cargo" }
+    ],
+    "buildCommands": ["cargo build --release --locked -p victory"],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "play \"{gameExe}\"",
+    "notes": "Built from source. Launches with play; console switches are not used.",
+    "recommended": {}
+  },
+  {
+    "id": "xcl",
+    "name": "XCL",
+    "gitUrl": "https://github.com/xcl-dev/xcl.git",
+    "dependencies": [
+      { "name": "Git", "wingetId": "Git.Git", "check": "command:git" },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      { "name": "Rust (rustup)", "wingetId": "Rustlang.Rustup", "check": "command:cargo" }
+    ],
+    "buildCommands": [
+      "rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal",
+      "cargo +stable-x86_64-pc-windows-msvc build --release --workspace"
+    ],
+    "exe": "target\\release\\xcl.exe",
+    "launchArgs": "run \"{gameFolder}\"",
+    "notes": "Takes the game folder (not the exe). Console model is chosen by the runner's environment.",
+    "recommended": {}
+  },
+  {
+    "id": "custom",
+    "name": "Custom Runner",
+    "gitUrl": "",
+    "dependencies": [
+      { "name": "Git", "wingetId": "Git.Git", "check": "command:git" },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      { "name": "Rust (rustup)", "wingetId": "Rustlang.Rustup", "check": "command:cargo" }
+    ],
+    "buildCommands": ["cargo build --release --workspace"],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Paste your own repository URL in Data\\runners.json to use this slot.",
+    "recommended": {}
+  }
+]

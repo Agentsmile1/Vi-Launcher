@@ -1,8 +1,9 @@
 # Vi Launcher
 
-A Windows launcher (C# / WPF, .NET 8, no third-party packages) for Xbox Series X|S GDK
-compatibility-layer runners. It checks dependencies, clones a runner's source, builds it, and launches it
+A Windows launcher for Xbox Series X|S GDK compatibility-layer runners, written in **Rust** with an egui UI
+(no .NET runtime, no WebView). It checks dependencies, clones a runner's source, builds it, and launches it
 with your game — and it lists every public Portwatch VI build so any port can be tried from one window.
+The 1.x C#/WPF app it replaced is kept in `Vi Launcher/` for reference.
 
 !\[app icon](Vi%20Launcher/Assets/app.png)
 
@@ -10,7 +11,8 @@ with your game — and it lists every public Portwatch VI build so any port can 
 
 |Path|What it is|
 |-|-|
-|`Vi%20Launcher/`|The app: XAML views, services, `Data/runners.json`, and the WiX installer source|
+|`vi-launcher-rs/`|The app: Rust/egui sources, `assets/` art, and the embedded `runners.json` fallback|
+|`Vi%20Launcher/`|The 1.x C#/WPF app (kept for reference), `Data/runners.json`, and the WiX installer source|
 |`Vi%20Launcher/README.md`|Full documentation — every page, the runner JSON format, build and installer steps|
 |`Vi%20Launcher/installer/Package.wxs`|WiX 5 MSI definition (per-machine install into `C:\\Program Files\\Vi Launcher`)|
 |`.gitignore`|Build output (`bin/`, `obj/`, `publish/`, `dist/`) and built `.exe`/MSI binaries|
@@ -21,35 +23,34 @@ Built executables and installers are **not** stored in Git history — attach th
 ## Requirements
 
 * Windows 10/11 x64
-* [.NET 8 SDK](https://dotnet.microsoft.com/download) to build from source (the published exe is
-self-contained and needs no runtime)
+* A [Rust toolchain](https://rustup.rs) (`cargo`) to build from source — the result is one native `.exe`
+* [.NET 8 SDK](https://dotnet.microsoft.com/download) only for the WiX CLI and the legacy C# app
 * `winget` for the automatic build-tool installs (Git, Visual Studio C++ Build Tools, Rust, CMake — several
 GB, installed on first use only when a runner needs them)
 
 ## Run from source
 
 ```powershell
-cd "Vi Launcher"
-dotnet run
+cd vi-launcher-rs
+cargo run --release
 ```
 
 ## Build a single exe
 
 ```powershell
-cd "Vi Launcher"
-dotnet publish -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:PublishReadyToRun=true -o publish
+cd vi-launcher-rs
+cargo build --release
 ```
 
-The output in `publish\\` needs `Data\\runners.json` beside `ViLauncher.exe` (copied automatically).
+The output is `vi-launcher-rs\target\release\ViLauncher.exe` (about 6 MB). Running it outside an install
+needs `Data\runners.json` beside it; the MSI installs both into `C:\Program Files\Vi Launcher`.
 
 ## Build the installer
 
 ```powershell
 cd "Vi Launcher"
 dotnet tool install --tool-path .tools wix --version 5.\*     # once
-.tools\\wix build installer\\Package.wxs -arch x64 -o dist\\ViLauncher-1.6.2-x64.msi
+.tools\\wix build installer\\Package.wxs -arch x64 -o dist\\ViLauncher-2.0.0-x64.msi
 ```
 
 The MSI installs to `C:\\Program Files\\Vi Launcher`, creates all-users Start Menu and desktop shortcuts
