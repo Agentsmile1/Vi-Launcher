@@ -1,4 +1,5 @@
 # Vi Launcher
+We have aren't associated with rockstar games!!!
 
 A Windows launcher for Xbox Series X|S GDK compatibility-layer runners, written in **Rust** with an egui UI
 (no .NET runtime, no WebView). It checks dependencies, clones a runner's source, builds it, and launches it
@@ -86,4 +87,6 @@ content you legally own.
 ## Credits
 
 Took inspiration of the UI from here [https://github.com/dazacode/vilauncher](https://github.com/dazacode/vilauncher)
+
+Some of the photos are from rockstar games!
 
