@@ -100,8 +100,8 @@ higher `major.minor.build`.
   or `CMakeLists.txt` (cmake build) and launches the newest exe the build produced.
   Per-runner console mode (Series X / Series S / Off) and graphics card profile (AMD / Nvidia / Off) when the runner defines recommended settings.
   **Darner** (formerly VIctory-NVIDIA) is the recommended first card: it installs the newest `darner.exe` from
-  its GitHub mirror and is marked `"autoUpdate": true`, so it is installed on first start and updated on every
-  start without pressing Update.
+  its GitHub mirror, but only when you press Install or Check for updates - the launcher never downloads a
+  runner by itself.
 - **PortsWatching** — the full public community feed from Portwatch VI (`portwatch-vi.xyz/data/community.json`):
   every build, ranked ones first with score, milestone, testers and frame rate, then the builds still under test.
   Click a build to inspect it, then **Set as my pick** to remember it; open or copy its repository from the detail card.
@@ -171,10 +171,9 @@ checks on or off; **Refresh** always forces an immediate check.
 - `consoleArgs` and `recommended` are optional; add them only from the runner's own documentation.
 - Sources are cloned (the whole repository) to `%LOCALAPPDATA%\ViLauncher\sources\<id>` and built there with `cmd.exe`. A release install is unpacked into the same folder and its tag is kept in `.vi-release`.
 - Install tries the newest GitHub release first: it picks a Windows `.zip` or `.exe` asset, skips checksums and symbols, and only builds from source when no such asset exists.
-- `"autoUpdate": true` keeps a runner current: on every start the launcher installs it when it is missing and
-  replaces it when a newer release exists, logging each step to the console. Darner uses it, because the project
-  ships several builds a day. Anything you start yourself, or a running game, takes priority over the automatic
-  update.
+- `"autoUpdate"` is accepted for compatibility with older runner lists but no longer triggers anything: the
+  launcher never installs or replaces a runner without you pressing Install or Check for updates. Darner's
+  project ships several builds a day, so its card is where that check belongs.
 
 ## Notes
 

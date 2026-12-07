@@ -3,6 +3,33 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-x64.msi`). Windows 10/11 x64 only.
 
+## 2.0.1 — 2026-12-07
+
+### Fixed
+
+- **The launcher no longer downloads runners on its own.** A runner marked `"autoUpdate": true` (Darner) was
+  installed on startup when it was missing and replaced with its newest GitHub release on every launch, with no
+  question asked. With that release lookup rate-limited it fell into a loop that rebuilt the runner from source
+  every time the launcher opened. Automatic install and update are gone; a runner is only fetched when you press
+  **Install**, **Check for updates** (which checks and never downloads), or **Play** on a runner that is not
+  installed yet.
+- **A runner built from source now counts as installed.** The build left its binary in `target\release` while the
+  launcher looked for it beside the source root, so a repository build was reported as "no executable found" and
+  started over on the next attempt. The built exe is now copied into place, and a unit test covers it.
+
+### Changed
+
+- **Lower memory.** A different allocator for the per-frame UI churn, textures sized to what is drawn (96 px
+  avatars, 64 px window icon), the Portwatch banner art decoded only when that page is opened, and a smaller
+  console buffer. Measured against 2.0.0 on the same PC: **61 MB instead of 82 MB** in Task Manager's Memory
+  column and **95 MB instead of 125 MB** total working set, with startup unchanged at about 150 ms.
+- The graphics renderer and driver are written to the log once at startup, so a slow or heavy PC can be
+  diagnosed from `app.log`.
+
+### Install
+
+`ViLauncher-2.0.1-x64.msi`, or let an installed 2.0.0 copy update itself from Settings → Launcher update.
+
 ## 2.0.0 — 2026-12-07
 
 ### Changed

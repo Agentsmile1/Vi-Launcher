@@ -10,6 +10,9 @@ mod net;
 mod runners;
 mod update;
 
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use eframe::egui;
 
 /// Opt into per-monitor-v2 DPI awareness *before* the window exists.

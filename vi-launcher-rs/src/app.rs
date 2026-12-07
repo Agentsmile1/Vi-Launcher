@@ -469,13 +469,38 @@ fn texture_from_bytes(
     ))
 }
 
+/// Same as [`texture_from_bytes`], but shrinks large source images first. The UI draws avatars at 40 px
+/// and the icon fallback at 52 px, so keeping a 460 px avatar in GPU memory only costs RAM.
+fn texture_scaled(
+    ctx: &egui::Context,
+    name: &str,
+    bytes: &[u8],
+    max_edge: u32,
+) -> Option<egui::TextureHandle> {
+    let image = image::load_from_memory(bytes).ok()?;
+    let image = if image.width() > max_edge || image.height() > max_edge {
+        image.thumbnail(max_edge, max_edge)
+    } else {
+        image
+    };
+    let rgba = image.to_rgba8();
+    let size = [rgba.width() as usize, rgba.height() as usize];
+    let pixels = rgba.into_raw();
+    Some(ctx.load_texture(
+        name,
+        egui::ColorImage::from_rgba_unmultiplied(size, &pixels),
+        egui::TextureOptions::LINEAR,
+    ))
+}
+
 pub fn window_icon() -> Option<egui::IconData> {
     let image = image::load_from_memory(include_bytes!("../assets/app.png")).ok()?;
-    let rgba = image.to_rgba8();
+    // Windows draws the titlebar/taskbar icon at 16-32 px; a 512 px copy is pure resident memory.
+    let rgba = image.thumbnail(64, 64).to_rgba8();
     Some(egui::IconData {
-        rgba: rgba.clone().into_raw(),
         width: rgba.width(),
         height: rgba.height(),
+        rgba: rgba.into_raw(),
     })
 }
 
@@ -535,7 +560,6 @@ enum Msg {
     UpdateReady(PathBuf, String, String),
     UpdateProgress(UpdateProgress),
     UpdateError(String),
-    AutoUpdate(Vec<(String, Option<String>)>),
 }
 
 struct Job {
@@ -560,7 +584,6 @@ pub struct App {
     job: Option<Job>,
     game: Option<GameHandle>,
     pending_launch: Option<(String, Option<String>)>,
-    auto_update_running: bool,
     hero_tex: Option<egui::TextureHandle>,
     promo_tex: Option<egui::TextureHandle>,
     app_tex: Option<egui::TextureHandle>,
@@ -585,6 +608,17 @@ pub struct App {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let ctx = cc.egui_ctx.clone();
+        if let Some(gl) = cc.gl.as_ref() {
+            // One line in the log makes "why is this PC slow / heavy" answerable from a bug report.
+            use eframe::glow::{self, HasContext};
+            unsafe {
+                config::log(&format!(
+                    "[..] Renderer: {} ({})",
+                    gl.get_parameter_string(glow::RENDERER),
+                    gl.get_parameter_string(glow::VERSION)
+                ));
+            }
+        }
         apply_theme(&ctx);
         install_fonts(&ctx);
 
@@ -610,10 +644,10 @@ impl App {
             job: None,
             game: None,
             pending_launch: None,
-            auto_update_running: false,
             hero_tex: texture_from_bytes(&ctx, "hero", include_bytes!("../assets/hero.jpg")),
-            promo_tex: texture_from_bytes(&ctx, "promo", include_bytes!("../assets/promo.jpg")),
-            app_tex: texture_from_bytes(&ctx, "app", include_bytes!("../assets/app.png")),
+            // Portwatch's banner art is decoded the first time that page is opened.
+            promo_tex: None,
+            app_tex: texture_scaled(&ctx, "app", include_bytes!("../assets/app.png"), 256),
             avatars: HashMap::new(),
             avatar_loading: HashSet::new(),
             avatar_failed: HashSet::new(),
@@ -642,7 +676,6 @@ impl App {
         if app.config.auto_check_launcher {
             app.check_launcher(&ctx, false);
         }
-        app.start_auto_update(&ctx);
 
         app
     }
@@ -826,8 +859,8 @@ impl App {
     fn log_line(&mut self, line: String) {
         config::log(&line);
         self.log_lines.push(line);
-        if self.log_lines.len() > 4000 {
-            let excess = self.log_lines.len() - 4000;
+        if self.log_lines.len() > 1500 {
+            let excess = self.log_lines.len() - 1500;
             self.log_lines.drain(0..excess);
         }
     }
@@ -857,69 +890,11 @@ impl App {
         });
     }
 
-    fn start_auto_update(&mut self, ctx: &egui::Context) {
-        let watched: Vec<RunnerProfile> = self
-            .runners
-            .iter()
-            .filter(|runner| runner.auto_update)
-            .cloned()
-            .collect();
-        if watched.is_empty() {
-            return;
-        }
-
-        self.auto_update_running = true;
-        let tx = self.tx.clone();
-        let ctx = ctx.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_secs(4));
-            let mut done = Vec::new();
-
-            for runner in watched {
-                let log_tx = Mutex::new(tx.clone());
-                let log = move |line: String| {
-                    if let Ok(guard) = log_tx.lock() {
-                        let _ = guard.send(Msg::Log(line));
-                    }
-                };
-                let cancel = AtomicBool::new(false);
-
-                if runners::is_installed(&runner) {
-                    let (message, available) = runners::check_for_update(&runner);
-                    let _ = tx.send(Msg::Log(format!("[..] {}: {message}", runner.name)));
-                    if !available {
-                        done.push((runner.id.clone(), None));
-                        continue;
-                    }
-                } else {
-                    let _ = tx.send(Msg::Log(format!(
-                        "[..] {} is not installed yet — installing it now.",
-                        runner.name
-                    )));
-                }
-
-                let (ok, version) = runners::install_or_update(&runner, &log, &cancel);
-                if ok {
-                    done.push((runner.id.clone(), version));
-                }
-                ctx.request_repaint();
-            }
-
-            let _ = tx.send(Msg::AutoUpdate(done));
-            ctx.request_repaint();
-        });
-    }
-
-    fn start_install(&mut self, ctx: &egui::Context, id: &str) {
+     fn start_install(&mut self, ctx: &egui::Context, id: &str) {
         if self.job.is_some() {
             self.log_line("[..] Another install or update is still running.".to_string());
             return;
         }
-        if self.auto_update_running {
-            self.log_line("[..] The automatic runner update is still running; try again in a moment.".to_string());
-            return;
-        }
-
         let runner = match self.runners.iter().find(|runner| runner.id == id).cloned() {
             Some(runner) => runner,
             None => return,
@@ -1251,7 +1226,7 @@ impl App {
                 self.avatar_loading.remove(&key);
                 if bytes.is_empty() {
                     self.avatar_failed.insert(key);
-                } else if let Some(texture) = texture_from_bytes(ctx, &key, &bytes) {
+                } else if let Some(texture) = texture_scaled(ctx, &key, &bytes, 96) {
                     self.avatars.insert(key, texture);
                 } else {
                     self.avatar_failed.insert(key);
@@ -1415,16 +1390,6 @@ impl App {
                 }
             }
 
-            Msg::AutoUpdate(done) => {
-                self.auto_update_running = false;
-                for (id, version) in done {
-                    if let Some(version) = version {
-                        self.config.installed_versions.insert(id, version);
-                    }
-                }
-                self.config.save();
-                runners::invalidate_exe_cache();
-            }
         }
     }
 
@@ -2601,6 +2566,15 @@ impl App {
         let mut clicked: Option<String> = None;
         let mut open_repo: Option<String> = None;
         let mut dismiss = false;
+
+        if self.promo_tex.is_none() {
+            self.promo_tex = texture_scaled(
+                ui.ctx(),
+                "promo",
+                include_bytes!("../assets/promo.jpg"),
+                900,
+            );
+        }
 
         ui.add_space(6.0);
         let width = ui.available_width();

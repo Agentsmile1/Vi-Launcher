@@ -161,6 +161,25 @@ fn is_build_noise(relative: &str) -> bool {
     })
 }
 
+/// Looks for the binary a build just produced, preferring the exact name from the runner profile.
+fn built_exe_for(profile: &RunnerProfile, dir: &Path) -> Option<(PathBuf, String)> {
+    for relative in BUILD_OUTPUT_FOLDERS {
+        let folder = dir.join(relative);
+        let candidate = folder.join(profile.exe.trim());
+        if candidate.is_file() {
+            return Some((candidate, format!("{relative}\\{}", profile.exe.trim())));
+        }
+    }
+
+    find_built_exe(dir).map(|path| {
+        let name = Path::new(&path)
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        (PathBuf::from(path), name)
+    })
+}
+
 /// Newest executable in the usual build folders, then anywhere in the tree.
 pub fn find_built_exe(dir: &Path) -> Option<String> {
     if !dir.is_dir() {
@@ -811,6 +830,29 @@ pub fn install_or_update(
 
     invalidate_exe_cache();
 
+    // A source build leaves the binary in target\release (or another output folder), while the launcher
+    // looks for it beside the source root - the same place a GitHub release download puts it.
+    if !is_installed(profile) && !profile.exe.trim().is_empty() {
+        if let Some((built, relative)) = built_exe_for(profile, &dir) {
+            let target = dir.join(profile.exe.replace('/', "\\"));
+            if let Some(parent) = target.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            match std::fs::copy(&built, &target) {
+                Ok(_) => {
+                    invalidate_exe_cache();
+                    log_line(format!(
+                        "[ok] {}: copied {relative} to the runner folder.",
+                        profile.name
+                    ));
+                }
+                Err(err) => log_line(format!(
+                    "[!!] Could not copy the built runner into place: {err}"
+                )),
+            }
+        }
+    }
+
     if !is_installed(profile) {
         log_line(format!(
             "[!!] Build finished but no executable was found for {}. Set 'exe' in Data\\runners.json if it builds elsewhere.",
@@ -889,5 +931,34 @@ pub fn check_for_update(profile: &RunnerProfile) -> (String, bool) {
         ("Up to date.".to_string(), false)
     } else {
         ("Update available: the source changed upstream.".to_string(), true)
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_source_build_is_found_by_its_profile_exe_name() {
+        let mut profile: RunnerProfile =
+            serde_json::from_str::<Vec<RunnerProfile>>(include_str!("../assets/runners.json"))
+                .expect("runners.json parses")
+                .remove(0);
+        profile.exe = "darner.exe".to_string();
+
+        let dir = std::env::temp_dir().join(format!("vi-built-exe-{}", std::process::id()));
+        let release = dir.join("target").join("release");
+        std::fs::create_dir_all(&release).expect("temp dir");
+        std::fs::write(release.join("darner.exe"), b"stub").expect("stub exe");
+
+        let (path, relative) = built_exe_for(&profile, &dir).expect("the built exe is found");
+        assert_eq!(path, release.join("darner.exe"));
+        assert_eq!(relative, r"target\release\darner.exe");
+
+        let target = dir.join(&profile.exe);
+        std::fs::copy(&path, &target).expect("copy into place");
+        assert!(target.is_file());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
