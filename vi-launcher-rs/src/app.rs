@@ -147,38 +147,34 @@ fn blend(a: Color32, b: Color32, t: f32) -> Color32 {
     )
 }
 
+/// Smooth horizontal gradient: one quad, colours interpolated by the GPU, so there are
+/// no visible steps across wide areas such as the hero overlay.
 fn grad_h(painter: &egui::Painter, rect: Rect, from: Color32, to: Color32) {
     if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return;
     }
-    let steps = 48;
-    for i in 0..steps {
-        let t0 = i as f32 / steps as f32;
-        let t1 = (i + 1) as f32 / steps as f32;
-        let color = blend(from, to, (t0 + t1) * 0.5);
-        let strip = Rect::from_min_max(
-            Pos2::new(rect.left() + rect.width() * t0, rect.top()),
-            Pos2::new(rect.left() + rect.width() * t1 + 0.5, rect.bottom()),
-        );
-        painter.rect_filled(strip, CornerRadius::ZERO, color);
-    }
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(rect.left_top(), from);
+    mesh.colored_vertex(rect.left_bottom(), from);
+    mesh.colored_vertex(rect.right_bottom(), to);
+    mesh.colored_vertex(rect.right_top(), to);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.add(egui::Shape::mesh(mesh));
 }
 
 fn grad_v(painter: &egui::Painter, rect: Rect, top: Color32, bottom: Color32) {
     if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return;
     }
-    let steps = 48;
-    for i in 0..steps {
-        let t0 = i as f32 / steps as f32;
-        let t1 = (i + 1) as f32 / steps as f32;
-        let color = blend(top, bottom, (t0 + t1) * 0.5);
-        let strip = Rect::from_min_max(
-            Pos2::new(rect.left(), rect.top() + rect.height() * t0),
-            Pos2::new(rect.right(), rect.top() + rect.height() * t1 + 0.5),
-        );
-        painter.rect_filled(strip, CornerRadius::ZERO, color);
-    }
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(rect.left_top(), top);
+    mesh.colored_vertex(rect.right_top(), top);
+    mesh.colored_vertex(rect.right_bottom(), bottom);
+    mesh.colored_vertex(rect.left_bottom(), bottom);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.add(egui::Shape::mesh(mesh));
 }
 
 /// Horizontal gradient that follows a rounded rectangle, so buttons and pills keep
@@ -189,14 +185,14 @@ fn grad_round_h(painter: &egui::Painter, rect: Rect, from: Color32, to: Color32,
     }
 
     let r = radius as f32;
-    let steps = 64;
-    let step = rect.height() / steps as f32;
-    let half = rect.height() * 0.5;
+    let steps = 160;
+    let step = rect.width() / steps as f32;
+    let half = rect.width() * 0.5;
 
     for i in 0..steps {
         let t = (i as f32 + 0.5) / steps as f32;
-        let y = rect.top() + step * i as f32;
-        let from_center = (y + step * 0.5 - rect.center().y).abs();
+        let x = rect.left() + step * i as f32;
+        let from_center = (x + step * 0.5 - rect.center().x).abs();
         let inset = if r <= 0.0 || half <= r {
             0.0
         } else {
@@ -209,8 +205,8 @@ fn grad_round_h(painter: &egui::Painter, rect: Rect, from: Color32, to: Color32,
         };
 
         let strip = Rect::from_min_max(
-            Pos2::new(rect.left() + inset, y),
-            Pos2::new(rect.right() - inset, y + step + 0.6),
+            Pos2::new(x, rect.top() + inset),
+            Pos2::new(x + step + 0.6, rect.bottom() - inset),
         );
         painter.rect_filled(strip, CornerRadius::ZERO, blend(from, to, t));
     }

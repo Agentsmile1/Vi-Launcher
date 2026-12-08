@@ -3,6 +3,22 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-setup.exe`). Windows 10/11 x64 only.
 
+## 2.0.6 — 2026-12-08
+
+### Changed
+
+- **A new app icon.** `assets\app.ico` is rebuilt from the new Vi Launcher artwork as a proper 7-size icon
+  (16, 24, 32, 48, 64, 128 and 256 px), so Explorer, the taskbar, shortcuts and the setup all draw it
+  crisply. The in-app icon and fallback artwork use the new `app.png`.
+- **New hero art on the build page.** The hero is the GTA VI key art, converted to a 1920×1080 JPEG and
+  embedded in the exe.
+
+### Fixed
+
+- **No more banding over the hero and the backdrop.** The background and overlay gradients were painted as
+  48 solid strips, which read as vertical stripes across the hero. They are single GPU-interpolated quads
+  now, and the primary-action gradient is a true horizontal pink-to-violet sweep with rounded ends.
+
 ## 2.0.5 — 2026-12-08
 
 ### Changed
