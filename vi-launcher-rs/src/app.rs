@@ -593,8 +593,10 @@ fn texture_scaled(
 
 pub fn window_icon() -> Option<egui::IconData> {
     let image = image::load_from_memory(include_bytes!("../assets/app.png")).ok()?;
-    // Windows draws the titlebar/taskbar icon at 16-32 px; a 512 px copy is pure resident memory.
-    let rgba = image.thumbnail(64, 64).to_rgba8();
+    // Hand Windows the full-size art: it picks and scales the size it needs for the titlebar,
+    // taskbar, Alt-Tab and thumbnails itself. Downscaling to a 64 px thumbnail here made the
+    // taskbar button a soft, washed-out copy of the icon instead of the real artwork.
+    let rgba = image.into_rgba8();
     Some(egui::IconData {
         width: rgba.width(),
         height: rgba.height(),
@@ -663,6 +665,60 @@ enum Msg {
 struct Job {
     cancel: Arc<AtomicBool>,
 }
+
+/// Set until the first frame has had a chance to un-minimise the window.
+static STARTUP_RESTORE_PENDING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(true);
+
+/// Windows can hand the process a minimised or hidden show state: Inno Setup's post-install run,
+/// the updater relaunching the app, or any parent shell. `ViewportCommand` does not lift that, so
+/// ask the window itself to restore once the window exists.
+#[cfg(windows)]
+fn show_startup_window() {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, TRUE};
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowThreadProcessId, GetWindowTextW, IsWindowVisible, SetForegroundWindow,
+        ShowWindow, SW_RESTORE,
+    };
+
+    struct Search {
+        pid: u32,
+        found: HWND,
+    }
+
+    unsafe extern "system" fn callback(hwnd: HWND, lparam: LPARAM) -> i32 {
+        let search = unsafe { &mut *(lparam as *mut Search) };
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+        if pid == search.pid && unsafe { IsWindowVisible(hwnd) } != 0 {
+            let mut title = [0u16; 64];
+            let len = unsafe { GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32) };
+            let name = String::from_utf16_lossy(&title[..len.max(0) as usize]);
+            if name == "Vi Launcher" {
+                search.found = hwnd;
+                return 0;
+            }
+        }
+        TRUE
+    }
+
+    let mut search = Search {
+        pid: unsafe { GetCurrentProcessId() },
+        found: std::ptr::null_mut(),
+    };
+
+    unsafe {
+        EnumWindows(Some(callback), &mut search as *mut Search as LPARAM);
+        if !search.found.is_null() {
+            ShowWindow(search.found, SW_RESTORE);
+            SetForegroundWindow(search.found);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn show_startup_window() {}
 
 pub struct App {
     config: AppConfig,
@@ -3290,6 +3346,10 @@ fn columns(rect: Rect) -> [f32; 6] {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if STARTUP_RESTORE_PENDING.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            show_startup_window();
+        }
+
         while let Ok(msg) = self.rx.try_recv() {
             self.handle(ctx, msg);
         }

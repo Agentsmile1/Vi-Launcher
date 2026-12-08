@@ -669,3 +669,133 @@ pub fn install(setup: &Path, _target: Version, verified: &VerifiedInstaller) -> 
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versions_parse_with_and_without_a_v_prefix() {
+        assert_eq!(parse_version("2.0.6"), Some((2, 0, 6)));
+        assert_eq!(parse_version("v2.0.6"), Some((2, 0, 6)));
+        assert_eq!(parse_version("V1.5.0"), Some((1, 5, 0)));
+        assert_eq!(parse_version(" 3.2.1 "), Some((3, 2, 1)));
+    }
+
+    #[test]
+    fn versions_tolerate_short_and_suffixed_forms() {
+        assert_eq!(parse_version("1.5"), Some((1, 5, 0)));
+        assert_eq!(parse_version("4"), Some((4, 0, 0)));
+        assert_eq!(parse_version("2.0.6-beta.2"), Some((2, 0, 6)));
+        assert_eq!(parse_version("2.0.6+build.9"), Some((2, 0, 6)));
+        assert_eq!(parse_version("2.0.6.7"), Some((2, 0, 6)));
+    }
+
+    #[test]
+    fn junk_is_not_a_version() {
+        assert_eq!(parse_version(""), None);
+        assert_eq!(parse_version("latest"), None);
+        assert_eq!(parse_version("v"), None);
+        assert_eq!(parse_version("-1.0.0"), None);
+    }
+
+    #[test]
+    fn version_text_round_trips() {
+        assert_eq!(version_text((2, 0, 6)), "2.0.6");
+        assert_eq!(parse_version(&version_text((10, 20, 30))), Some((10, 20, 30)));
+    }
+
+    #[test]
+    fn the_reported_version_is_the_crate_version() {
+        assert_eq!(config::VERSION, env!("CARGO_PKG_VERSION"));
+        assert_eq!(current_version(), parse_version(env!("CARGO_PKG_VERSION")).unwrap());
+    }
+
+    #[test]
+    fn only_setup_executables_count_as_installers() {
+        assert!(is_installer("ViLauncher-2.0.6-setup.exe"));
+        assert!(is_installer("vilauncher-2.0.6-SETUP.EXE"));
+        assert!(!is_installer("ViLauncher.exe"));
+        assert!(!is_installer("ViLauncher-2.0.6-setup.msi"));
+        assert!(!is_installer("other-2.0.6-setup.exe"));
+    }
+
+    #[test]
+    fn checksum_assets_are_recognised() {
+        for name in [
+            "ViLauncher-2.0.6-setup.exe.sha256",
+            "ViLauncher-2.0.6-setup.exe.sha256.txt",
+            "SHA256SUMS",
+            "sha256sums.txt",
+            "checksums.txt",
+        ] {
+            assert!(is_checksum_file(name), "{name} should be a checksum file");
+        }
+        assert!(!is_checksum_file("ViLauncher-2.0.6-setup.exe"));
+    }
+
+    #[test]
+    fn the_x64_setup_wins_over_other_assets() {
+        let assets = vec![
+            ("ViLauncher-2.0.6-arm64-setup.exe".to_string(), "u1".to_string(), 1, None),
+            ("ViLauncher-2.0.6-x86-setup.exe".to_string(), "u2".to_string(), 2, None),
+            ("ViLauncher-2.0.6-x64-setup.exe".to_string(), "u3".to_string(), 3, None),
+        ];
+        assert_eq!(pick_installer(&assets).unwrap().0, "ViLauncher-2.0.6-x64-setup.exe");
+    }
+
+    #[test]
+    fn arm_assets_are_skipped_entirely() {
+        let assets = vec![(
+            "ViLauncher-2.0.6-arm64-setup.exe".to_string(),
+            "u1".to_string(),
+            1,
+            None,
+        )];
+        assert!(pick_installer(&assets).is_none());
+        assert!(pick_installer(&[]).is_none());
+    }
+
+    #[test]
+    fn a_plain_setup_beats_a_non_installer_exe() {
+        let assets = vec![
+            ("ViLauncher.exe".to_string(), "u1".to_string(), 1, None),
+            ("ViLauncher-2.0.6-setup.exe".to_string(), "u2".to_string(), 2, None),
+        ];
+        assert_eq!(pick_installer(&assets).unwrap().0, "ViLauncher-2.0.6-setup.exe");
+    }
+
+    #[test]
+    fn sha256_digests_are_normalised() {
+        let hash = "5F9D1F2764FCA64953B2B321A5FB105FE8EA27A17FE2E662ECABB693FE8E0762";
+        assert_eq!(normalize_sha256(hash).unwrap(), hash.to_ascii_lowercase());
+        assert_eq!(
+            normalize_sha256(&format!("sha256:{hash}")).unwrap(),
+            hash.to_ascii_lowercase()
+        );
+        assert_eq!(normalize_sha256("abc"), None);
+        assert_eq!(normalize_sha256(&"z".repeat(64)), None);
+    }
+
+    #[test]
+    fn a_checksum_line_yields_its_hash() {
+        let hash = "5f9d1f2764fca64953b2b321a5fb105fe8ea27a17fe2e662ecabb693fe8e0762";
+        let line = format!("{hash}  ViLauncher-2.0.6-setup.exe");
+        assert_eq!(first_sha256(&line).unwrap(), hash);
+        // A hash glued to other hex characters is not a hash on its own.
+        assert!(first_sha256(&format!("f{hash}")).is_none());
+        assert!(first_sha256("no digest here").is_none());
+    }
+
+    #[test]
+    fn only_github_hosts_are_trusted() {
+        assert!(trusted_url("https://github.com/Agentsmile1/Vi-Launcher/releases"));
+        assert!(trusted_url("https://api.github.com/repos/x/y/releases"));
+        assert!(trusted_url(
+            "https://objects.githubusercontent.com/github-production-release-asset/x"
+        ));
+        assert!(!trusted_url("http://github.com/Agentsmile1/Vi-Launcher"));
+        assert!(!trusted_url("https://example.com/ViLauncher-setup.exe"));
+        assert!(!trusted_url("https://github.com.evil.test/setup.exe"));
+    }
+}

@@ -21,9 +21,20 @@ $project = Split-Path -Parent $PSScriptRoot
 Push-Location $project
 
 try {
-    if (-not $Version) {
-        [xml]$csproj = Get-Content -LiteralPath (Join-Path $project 'ViLauncher.csproj')
-        $Version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+    # vi-launcher-rs\Cargo.toml is the single source of truth: the Rust build embeds it as the
+    # exe's file version and as the version the app reports.
+    $cargoToml = Join-Path (Split-Path -Parent $project) 'vi-launcher-rs\Cargo.toml'
+    $cargoVersion = (Select-String -LiteralPath $cargoToml -Pattern '^version\s*=\s*"([^"]+)"' |
+        Select-Object -First 1).Matches[0].Groups[1].Value
+    if (-not $Version) { $Version = $cargoVersion }
+    if ($Version -ne $cargoVersion) {
+        throw "Version $Version does not match vi-launcher-rs\Cargo.toml ($cargoVersion)."
+    }
+
+    [xml]$csproj = Get-Content -LiteralPath (Join-Path $project 'ViLauncher.csproj')
+    $csprojVersion = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+    if ($csprojVersion -ne $Version) {
+        Write-Warning "ViLauncher.csproj says $csprojVersion but Cargo.toml says $Version; the release uses $Version."
     }
 
     if ($Version -notmatch '^\d+\.\d+\.\d+$') {
@@ -42,10 +53,10 @@ try {
         Pop-Location
     }
 
-    # The reported version and the setup's file version must match the release being cut.
+    # The app reports CARGO_PKG_VERSION, so config.rs must not pin the number again.
     $configRs = Join-Path $rust 'src\config.rs'
-    if (-not (Select-String -LiteralPath $configRs -Pattern "pub const VERSION: &str = `"$Version`";" -Quiet)) {
-        throw "vi-launcher-rs\src\config.rs does not declare VERSION = `"$Version`". Bump it with Cargo.toml."
+    if (-not (Select-String -LiteralPath $configRs -Pattern 'pub const VERSION: &str = env!\("CARGO_PKG_VERSION"\);' -Quiet)) {
+        throw 'vi-launcher-rs\src\config.rs must derive VERSION from CARGO_PKG_VERSION.'
     }
 
     # The setup takes publish\ViLauncher.exe and publish\Data\runners.json, so build that layout fresh.

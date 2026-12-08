@@ -5,8 +5,8 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-/// The version this build reports. Bump together with the MSI.
-pub const VERSION: &str = "2.0.6";
+/// The version this build reports, taken from Cargo.toml so there is nothing to keep in sync.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn root() -> PathBuf {
     let base = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".to_string());

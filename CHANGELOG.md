@@ -3,6 +3,23 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-setup.exe`). Windows 10/11 x64 only.
 
+## 2.0.7 — 2026-12-08
+
+### Fixed
+
+- **The window always comes up.** A launch that arrives with a minimised or hidden show state — the
+  updater relaunching the app, or Inno Setup's post-install run — could leave the launcher sitting in the
+  taskbar instead of on screen. The first frame now restores and focuses the window.
+- **A crisper taskbar icon.** The window icon is handed to Windows at full size instead of a 64 px
+  thumbnail, so the taskbar, Alt-Tab and the titlebar draw the real artwork rather than a washed-out copy.
+
+### Changed
+
+- **One place to bump the version.** The app reports `CARGO_PKG_VERSION`, so `Cargo.toml` is the only
+  version to edit; the publish script reads it from there and refuses a `-Version` that disagrees.
+- **Tests for the updater.** Thirteen unit tests now cover version parsing, installer and checksum asset
+  choice, digest normalisation and the GitHub-only download trust check.
+
 ## 2.0.6 — 2026-12-08
 
 ### Changed
