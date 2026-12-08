@@ -6,7 +6,7 @@ A Windows launcher for Xbox Series X|S GDK compatibility-layer runners, written 
 with your game — and it lists every public Portwatch VI build so any port can be tried from one window.
 The 1.x C#/WPF app it replaced is kept in `Vi Launcher/` for reference.
 
-!\[app icon](Vi%20Launcher/Assets/app.png)
+!\[app icon](Vi%Launcher/Assets/app.png)
 
 ## Repository layout
 
