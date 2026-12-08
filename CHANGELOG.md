@@ -3,6 +3,15 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-setup.exe`). Windows 10/11 x64 only.
 
+## 2.0.5 — 2026-12-08
+
+### Changed
+
+- **A Vice City night theme.** The app moves from neutral black and grey to deep indigo and violet: a
+  sunset backdrop with a pink bloom along the bottom, violet cards, borders and inputs, rounded navigation
+  with a gradient pill for the current page, and a pink-to-violet gradient on primary actions that lights a
+  thin neon ring on hover. Text and status colours were retuned to sit on the new background.
+
 ## 2.0.4 — 2026-12-08
 
 ### Changed

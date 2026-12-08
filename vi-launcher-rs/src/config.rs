@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 /// The version this build reports. Bump together with the MSI.
-pub const VERSION: &str = "2.0.4";
+pub const VERSION: &str = "2.0.5";
 
 pub fn root() -> PathBuf {
     let base = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".to_string());

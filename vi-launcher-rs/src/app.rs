@@ -1,5 +1,5 @@
-//! Vi Launcher, native Rust shell. Black/pink library UI on top of the runner and
-//! update services: project rail, hero build page, Portwatch board, settings, console.
+//! Vi Launcher, native Rust shell. Neon pink/violet Vice City UI on top of the runner
+//! and update services: project rail, hero build page, Portwatch board, settings, console.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -22,17 +22,19 @@ use crate::update::{self, LauncherRelease, UpdateProgress, Version};
 
 // ------------------------------------------------------------------ palette
 
-const BG: Color32 = Color32::from_rgb(0x0B, 0x0B, 0x0B);
-const PANEL: Color32 = Color32::from_rgb(0x14, 0x14, 0x14);
-const PANEL_SEL: Color32 = Color32::from_rgb(0x22, 0x17, 0x22);
-const BORDER: Color32 = Color32::from_rgb(0x25, 0x25, 0x25);
-const BORDER_LIGHT: Color32 = Color32::from_rgb(0x32, 0x32, 0x32);
-const TEXT: Color32 = Color32::from_rgb(0xF2, 0xEE, 0xF6);
-const MUTED: Color32 = Color32::from_rgb(0x9B, 0x95, 0xA3);
-const ACCENT: Color32 = Color32::from_rgb(0xFF, 0x5F, 0xB0);
-const ACCENT2: Color32 = Color32::from_rgb(0xC0, 0x84, 0xFC);
-const GOOD: Color32 = Color32::from_rgb(0x4A, 0xDE, 0x80);
-const BAD: Color32 = Color32::from_rgb(0xFF, 0x60, 0x7D);
+const BG: Color32 = Color32::from_rgb(0x0A, 0x06, 0x16);
+const BG_TOP: Color32 = Color32::from_rgb(0x1C, 0x0D, 0x36);
+const PANEL: Color32 = Color32::from_rgb(0x18, 0x10, 0x2E);
+const PANEL_SEL: Color32 = Color32::from_rgb(0x30, 0x16, 0x4E);
+const BORDER: Color32 = Color32::from_rgb(0x2C, 0x1D, 0x4A);
+const BORDER_LIGHT: Color32 = Color32::from_rgb(0x3F, 0x29, 0x68);
+const TEXT: Color32 = Color32::from_rgb(0xF6, 0xEF, 0xFF);
+const MUTED: Color32 = Color32::from_rgb(0xAB, 0x99, 0xC9);
+const ACCENT: Color32 = Color32::from_rgb(0xFF, 0x2E, 0x9A);
+const ACCENT2: Color32 = Color32::from_rgb(0x9D, 0x5C, 0xFF);
+const CYAN: Color32 = Color32::from_rgb(0x2A, 0xE0, 0xF0);
+const GOOD: Color32 = Color32::from_rgb(0x3D, 0xE8, 0xB0);
+const BAD: Color32 = Color32::from_rgb(0xFF, 0x4D, 0x7A);
 const DISCORD_INVITE: &str = "https://discord.gg/Qr6UhhfJp";
 
 fn family_bold() -> FontFamily {
@@ -50,17 +52,23 @@ fn apply_theme(ctx: &egui::Context) {
     visuals.panel_fill = BG;
     visuals.window_fill = PANEL;
     visuals.window_stroke = Stroke::new(1.0_f32, BORDER_LIGHT);
-    visuals.extreme_bg_color = Color32::from_rgb(0x17, 0x17, 0x17);
-    visuals.faint_bg_color = Color32::from_rgb(0x16, 0x16, 0x16);
+    visuals.window_corner_radius = CornerRadius::same(14);
+    visuals.menu_corner_radius = CornerRadius::same(12);
+    visuals.extreme_bg_color = Color32::from_rgb(0x12, 0x0A, 0x22);
+    visuals.faint_bg_color = Color32::from_rgb(0x16, 0x0E, 0x28);
     visuals.override_text_color = Some(TEXT);
     visuals.widgets.noninteractive.bg_fill = PANEL;
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER);
-    visuals.widgets.inactive.bg_fill = Color32::from_rgb(0x1B, 0x1B, 0x1B);
-    visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(0x1B, 0x1B, 0x1B);
-    visuals.widgets.hovered.bg_fill = Color32::from_rgb(0x24, 0x24, 0x24);
-    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x24, 0x24, 0x24);
-    visuals.widgets.active.bg_fill = Color32::from_rgb(0x2B, 0x2B, 0x2B);
-    visuals.selection.bg_fill = Color32::from_rgb(0x4A, 0x1C, 0x38);
+    visuals.widgets.noninteractive.corner_radius = CornerRadius::same(10);
+    visuals.widgets.inactive.bg_fill = Color32::from_rgb(0x1E, 0x13, 0x34);
+    visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(0x1E, 0x13, 0x34);
+    visuals.widgets.inactive.corner_radius = CornerRadius::same(10);
+    visuals.widgets.hovered.bg_fill = Color32::from_rgb(0x2A, 0x1A, 0x48);
+    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(0x2A, 0x1A, 0x48);
+    visuals.widgets.hovered.corner_radius = CornerRadius::same(10);
+    visuals.widgets.active.bg_fill = Color32::from_rgb(0x36, 0x20, 0x5C);
+    visuals.widgets.active.corner_radius = CornerRadius::same(10);
+    visuals.selection.bg_fill = Color32::from_rgb(0x55, 0x14, 0x52);
     visuals.selection.stroke = Stroke::new(1.0_f32, ACCENT);
     ctx.set_visuals(visuals);
 
@@ -173,6 +181,69 @@ fn grad_v(painter: &egui::Painter, rect: Rect, top: Color32, bottom: Color32) {
     }
 }
 
+/// Horizontal gradient that follows a rounded rectangle, so buttons and pills keep
+/// their corners while running pink into violet.
+fn grad_round_h(painter: &egui::Painter, rect: Rect, from: Color32, to: Color32, radius: u8) {
+    if rect.width() <= 0.0 || rect.height() <= 0.0 {
+        return;
+    }
+
+    let r = radius as f32;
+    let steps = 64;
+    let step = rect.height() / steps as f32;
+    let half = rect.height() * 0.5;
+
+    for i in 0..steps {
+        let t = (i as f32 + 0.5) / steps as f32;
+        let y = rect.top() + step * i as f32;
+        let from_center = (y + step * 0.5 - rect.center().y).abs();
+        let inset = if r <= 0.0 || half <= r {
+            0.0
+        } else {
+            let edge = from_center - (half - r);
+            if edge <= 0.0 {
+                0.0
+            } else {
+                r - (r * r - edge * edge).max(0.0).sqrt()
+            }
+        };
+
+        let strip = Rect::from_min_max(
+            Pos2::new(rect.left() + inset, y),
+            Pos2::new(rect.right() - inset, y + step + 0.6),
+        );
+        painter.rect_filled(strip, CornerRadius::ZERO, blend(from, to, t));
+    }
+}
+
+/// The sunset backdrop: violet at the top, deep indigo at the bottom, with a pink bloom
+/// rising from the bottom edge and a violet haze in the top corner.
+fn paint_backdrop(painter: &egui::Painter, rect: Rect) {
+    grad_v(painter, rect, BG_TOP, BG);
+
+    let bottom = Rect::from_min_max(
+        Pos2::new(rect.left(), rect.top() + rect.height() * 0.50),
+        rect.max,
+    );
+    grad_v(
+        painter,
+        bottom,
+        Color32::from_rgba_unmultiplied(255, 46, 154, 0),
+        Color32::from_rgba_unmultiplied(255, 46, 154, 34),
+    );
+
+    let top = Rect::from_min_max(
+        rect.left_top(),
+        Pos2::new(rect.right(), rect.top() + rect.height() * 0.38),
+    );
+    grad_v(
+        painter,
+        top,
+        Color32::from_rgba_unmultiplied(157, 92, 255, 30),
+        Color32::from_rgba_unmultiplied(157, 92, 255, 0),
+    );
+}
+
 fn image_cover(painter: &egui::Painter, rect: Rect, texture: &egui::TextureHandle) {
     let size = texture.size_vec2();
     if size.x <= 0.0 || size.y <= 0.0 || rect.width() <= 0.0 || rect.height() <= 0.0 {
@@ -241,35 +312,17 @@ enum Btn {
 }
 
 fn button(ui: &mut egui::Ui, label: &str, kind: Btn, enabled: bool, min_width: f32) -> bool {
-    let (fill, stroke, text_color, pad, radius) = match kind {
-        Btn::Accent => (ACCENT, Color32::TRANSPARENT, Color32::WHITE, Vec2::new(18.0, 9.0), 10),
-        Btn::Ghost => (
-            Color32::TRANSPARENT,
-            BORDER_LIGHT,
-            TEXT,
-            Vec2::new(14.0, 7.0),
-            10,
-        ),
-        Btn::Danger => (
-            Color32::TRANSPARENT,
-            Color32::from_rgb(0x5A, 0x25, 0x30),
-            BAD,
-            Vec2::new(14.0, 7.0),
-            10,
-        ),
-        Btn::Link => (
-            Color32::TRANSPARENT,
-            Color32::TRANSPARENT,
-            ACCENT2,
-            Vec2::new(2.0, 3.0),
-            0,
-        ),
+    let (text_color, pad, radius) = match kind {
+        Btn::Accent => (Color32::WHITE, Vec2::new(20.0, 10.0), 12),
+        Btn::Ghost => (TEXT, Vec2::new(14.0, 7.0), 10),
+        Btn::Danger => (BAD, Vec2::new(14.0, 7.0), 10),
+        Btn::Link => (CYAN, Vec2::new(2.0, 3.0), 0),
     };
 
     let text_color = if enabled {
         text_color
     } else {
-        Color32::from_rgb(0x6B, 0x66, 0x74)
+        Color32::from_rgb(0x6E, 0x5F, 0x8C)
     };
     let galley = ui
         .painter()
@@ -286,27 +339,54 @@ fn button(ui: &mut egui::Ui, label: &str, kind: Btn, enabled: bool, min_width: f
     };
     let (rect, response) = ui.allocate_exact_size(size, sense);
     let hovered = enabled && response.hovered();
-    let fill = if hovered {
-        if fill.a() == 0 {
-            Color32::from_rgb(0x22, 0x22, 0x22)
-        } else {
-            lighten(fill, 0.10)
-        }
-    } else {
-        fill
-    };
 
     let painter = ui.painter();
-    if fill.a() > 0 {
-        painter.rect_filled(rect, CornerRadius::same(radius), fill);
-    }
-    if stroke.a() > 0 {
-        painter.rect_stroke(
-            rect,
-            CornerRadius::same(radius),
-            Stroke::new(1.0_f32, stroke),
-            StrokeKind::Inside,
-        );
+    match kind {
+        Btn::Accent => {
+            let (from, to) = if hovered {
+                (lighten(ACCENT, 0.14), lighten(ACCENT2, 0.12))
+            } else {
+                (ACCENT, ACCENT2)
+            };
+            grad_round_h(painter, rect, from, to, radius);
+            if hovered {
+                painter.rect_stroke(
+                    rect.expand(1.5),
+                    CornerRadius::same(radius + 2),
+                    Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 110, 200, 110)),
+                    StrokeKind::Outside,
+                );
+            }
+        }
+        Btn::Ghost => {
+            let fill = if hovered { Color32::from_rgb(0x2C, 0x1B, 0x4C) } else { Color32::TRANSPARENT };
+            if fill.a() > 0 {
+                painter.rect_filled(rect, CornerRadius::same(radius), fill);
+            }
+            painter.rect_stroke(
+                rect,
+                CornerRadius::same(radius),
+                Stroke::new(1.0_f32, if hovered { BORDER_LIGHT } else { BORDER }),
+                StrokeKind::Inside,
+            );
+        }
+        Btn::Danger => {
+            let fill = if hovered {
+                Color32::from_rgb(0x3A, 0x10, 0x2E)
+            } else {
+                Color32::TRANSPARENT
+            };
+            if fill.a() > 0 {
+                painter.rect_filled(rect, CornerRadius::same(radius), fill);
+            }
+            painter.rect_stroke(
+                rect,
+                CornerRadius::same(radius),
+                Stroke::new(1.0_f32, Color32::from_rgb(0x60, 0x21, 0x44)),
+                StrokeKind::Inside,
+            );
+        }
+        Btn::Link => {}
     }
     painter.galley(rect.center() - galley.size() * 0.5, galley, text_color);
 
@@ -349,17 +429,39 @@ fn card_frame() -> Frame {
         stroke: Stroke::new(1.0_f32, BORDER),
         corner_radius: CornerRadius::same(18),
         inner_margin: Margin::same(18),
+        shadow: egui::epaint::Shadow {
+            offset: [0, 6],
+            blur: 18,
+            spread: 0,
+            color: Color32::from_rgba_unmultiplied(0, 0, 0, 70),
+        },
         ..Default::default()
     }
 }
 
 fn paint_nav(ui: &mut egui::Ui, rect: Rect, label: &str, active: bool, badge: usize) -> bool {
     let response = ui.interact(rect, ui.id().with(("nav", label)), Sense::click());
-    if response.hovered() && !active {
+    let body = rect.shrink2(Vec2::new(2.0, 6.0));
+
+    if active {
+        grad_round_h(
+            ui.painter(),
+            body,
+            blend(PANEL_SEL, ACCENT, 0.14),
+            PANEL_SEL,
+            12,
+        );
+        ui.painter().rect_stroke(
+            body,
+            CornerRadius::same(12),
+            Stroke::new(1.0_f32, blend(ACCENT, BORDER_LIGHT, 0.55)),
+            StrokeKind::Inside,
+        );
+    } else if response.hovered() {
         ui.painter().rect_filled(
-            rect.shrink2(Vec2::new(2.0, 6.0)),
-            CornerRadius::same(8),
-            Color32::from_rgb(0x18, 0x16, 0x1A),
+            body,
+            CornerRadius::same(12),
+            Color32::from_rgb(0x23, 0x16, 0x3C),
         );
     }
 
@@ -377,7 +479,7 @@ fn paint_nav(ui: &mut egui::Ui, rect: Rect, label: &str, active: bool, badge: us
             Pos2::new(pos.x, pos.y + galley.size().y + 6.0),
             Vec2::new(galley.size().x, 2.0),
         );
-        ui.painter().rect_filled(bar, CornerRadius::same(2), ACCENT);
+        grad_round_h(ui.painter(), bar, ACCENT, ACCENT2, 2);
     }
 
     if badge > 0 {
@@ -385,7 +487,7 @@ fn paint_nav(ui: &mut egui::Ui, rect: Rect, label: &str, active: bool, badge: us
             Pos2::new(pos.x + galley.size().x + 14.0, rect.center().y - 3.0),
             Vec2::new(20.0, 15.0),
         );
-        ui.painter().rect_filled(badge_rect, CornerRadius::same(8), ACCENT);
+        grad_round_h(ui.painter(), badge_rect, ACCENT, ACCENT2, 8);
         draw_centered(
             ui.painter(),
             badge_rect,
@@ -405,7 +507,7 @@ fn paint_icon(ui: &mut egui::Ui, rect: Rect, glyph: &str, danger: bool) -> bool 
         let fill = if danger {
             Color32::from_rgb(0x8C, 0x20, 0x30)
         } else {
-            Color32::from_rgb(0x1E, 0x1E, 0x1E)
+            Color32::from_rgb(0x2A, 0x1A, 0x44)
         };
         ui.painter().rect_filled(rect, CornerRadius::same(8), fill);
     }
@@ -423,11 +525,11 @@ fn paint_icon(ui: &mut egui::Ui, rect: Rect, glyph: &str, danger: bool) -> bool 
 
 fn avatar_color(id: &str) -> Color32 {
     const COLORS: [Color32; 5] = [
-        Color32::from_rgb(0xFF, 0x6E, 0xC7),
-        Color32::from_rgb(0xA8, 0x55, 0xF7),
-        Color32::from_rgb(0xFF, 0x8A, 0x50),
-        Color32::from_rgb(0x38, 0xBD, 0xF8),
-        Color32::from_rgb(0x34, 0xD3, 0x99),
+        Color32::from_rgb(0xFF, 0x4F, 0xB4),
+        Color32::from_rgb(0xA9, 0x6B, 0xFF),
+        Color32::from_rgb(0x2A, 0xE0, 0xF0),
+        Color32::from_rgb(0xFF, 0x9A, 0x4D),
+        Color32::from_rgb(0x5C, 0xF2, 0xD0),
     ];
     let mut hash: u32 = 2166136261;
     for byte in id.bytes() {
@@ -449,7 +551,7 @@ fn line_color(line: &str) -> Color32 {
     } else if line.starts_with("===") {
         ACCENT
     } else {
-        Color32::from_rgb(0xC9, 0xC3, 0xD2)
+        Color32::from_rgb(0xD6, 0xCB, 0xEA)
     }
 }
 
@@ -1456,12 +1558,12 @@ impl App {
         grad_v(
             &ui.painter().with_clip_rect(rect),
             rect,
-            Color32::from_rgb(0x15, 0x11, 0x18),
-            Color32::from_rgb(0x0A, 0x0A, 0x0B),
+            Color32::from_rgb(0x1D, 0x10, 0x38),
+            Color32::from_rgb(0x0A, 0x06, 0x16),
         );
         ui.painter().line_segment(
             [rect.right_top(), rect.right_bottom()],
-            Stroke::new(1.0_f32, Color32::from_rgb(0x1B, 0x1B, 0x1B)),
+            Stroke::new(1.0_f32, BORDER),
         );
 
         ui.add_space(16.0);
@@ -1477,8 +1579,8 @@ impl App {
             ui.add_space(16.0);
             let width = (rect.width() - 32.0).max(140.0);
             Frame {
-                fill: Color32::from_rgb(0x17, 0x17, 0x17),
-                stroke: Stroke::new(1.0_f32, Color32::from_rgb(0x25, 0x25, 0x25)),
+                fill: Color32::from_rgb(0x1C, 0x12, 0x32),
+                stroke: Stroke::new(1.0_f32, BORDER),
                 corner_radius: CornerRadius::same(11),
                 inner_margin: Margin::symmetric(10, 8),
                 ..Default::default()
@@ -1541,7 +1643,7 @@ impl App {
                         ui.painter().rect_filled(
                             body,
                             CornerRadius::same(12),
-                            Color32::from_rgb(0x18, 0x15, 0x1A),
+                            Color32::from_rgb(0x23, 0x16, 0x3C),
                         );
                     }
 
@@ -1559,7 +1661,7 @@ impl App {
                             ui.painter().rect_filled(
                                 avatar_rect,
                                 CornerRadius::same(12),
-                                Color32::from_rgb(0x1C, 0x1C, 0x1C),
+                                Color32::from_rgb(0x1E, 0x14, 0x32),
                             );
                             let painter = ui.painter().with_clip_rect(avatar_rect);
                             image_cover(&painter, avatar_rect, &texture);
@@ -1698,10 +1800,11 @@ impl App {
 
     fn top_bar(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         let rect = ui.max_rect();
-        ui.painter().rect_filled(rect, CornerRadius::ZERO, BG);
+        ui.painter()
+            .rect_filled(rect, CornerRadius::ZERO, Color32::from_rgb(0x0E, 0x08, 0x1C));
         ui.painter().line_segment(
             [rect.left_bottom(), rect.right_bottom()],
-            Stroke::new(1.0_f32, Color32::from_rgb(0x17, 0x17, 0x17)),
+            Stroke::new(1.0_f32, BORDER),
         );
 
         let drag = ui.interact(rect, ui.id().with("titlebar"), Sense::click_and_drag());
@@ -1738,7 +1841,7 @@ impl App {
 
         let separator = Rect::from_center_size(Pos2::new(x, cy), Vec2::new(1.0, 24.0));
         ui.painter()
-            .rect_filled(separator, CornerRadius::ZERO, Color32::from_rgb(0x1F, 0x1F, 0x1F));
+            .rect_filled(separator, CornerRadius::ZERO, Color32::from_rgb(0x2C, 0x1D, 0x4A));
         x -= 10.0;
 
         let badge = self.new_badge;
@@ -1773,7 +1876,7 @@ impl App {
     fn console(&mut self, ui: &mut egui::Ui) {
         let rect = ui.max_rect();
         ui.painter()
-            .rect_filled(rect, CornerRadius::ZERO, Color32::from_rgb(0x0D, 0x0D, 0x0D));
+            .rect_filled(rect, CornerRadius::ZERO, Color32::from_rgb(0x0C, 0x07, 0x18));
         ui.painter().line_segment(
             [rect.left_top(), rect.right_top()],
             Stroke::new(1.0_f32, BORDER),
@@ -1856,8 +1959,8 @@ impl App {
         grad_h(
             &painter,
             rect,
-            Color32::from_rgba_unmultiplied(11, 11, 11, 235),
-            Color32::from_rgba_unmultiplied(11, 11, 11, 0),
+            Color32::from_rgba_unmultiplied(14, 6, 30, 225),
+            Color32::from_rgba_unmultiplied(14, 6, 30, 0),
         );
         let bottom = Rect::from_min_max(
             Pos2::new(rect.left(), rect.top() + rect.height() * 0.40),
@@ -1866,13 +1969,23 @@ impl App {
         grad_v(
             &painter,
             bottom,
-            Color32::from_rgba_unmultiplied(11, 11, 11, 0),
-            Color32::from_rgba_unmultiplied(11, 11, 11, 252),
+            Color32::from_rgba_unmultiplied(14, 6, 30, 0),
+            Color32::from_rgba_unmultiplied(10, 4, 22, 252),
+        );
+        grad_round_h(
+            &painter,
+            Rect::from_min_max(
+                Pos2::new(rect.left() + 24.0, rect.bottom() - 2.0),
+                Pos2::new(rect.right() - 24.0, rect.bottom() - 0.5),
+            ),
+            ACCENT,
+            ACCENT2,
+            1,
         );
         painter.rect_stroke(
             rect,
             CornerRadius::same(20),
-            Stroke::new(1.0_f32, Color32::from_rgb(0x24, 0x1D, 0x24)),
+            Stroke::new(1.0_f32, BORDER_LIGHT),
             StrokeKind::Inside,
         );
 
@@ -1924,7 +2037,7 @@ impl App {
             egui::Label::new(
                 RichText::new(note)
                     .size(13.0)
-                    .color(Color32::from_rgb(0xDC, 0xD6, 0xE4)),
+                    .color(Color32::from_rgb(0xE8, 0xDC, 0xF8)),
             )
             .wrap(),
         );
@@ -1973,9 +2086,9 @@ impl App {
                 &status,
                 if installed { GOOD } else { MUTED },
                 if installed {
-                    Color32::from_rgb(0x14, 0x2A, 0x1E)
+                    Color32::from_rgb(0x11, 0x33, 0x2C)
                 } else {
-                    Color32::from_rgb(0x20, 0x20, 0x20)
+                    Color32::from_rgb(0x22, 0x16, 0x3A)
                 },
             );
         });
@@ -1987,7 +2100,7 @@ impl App {
         };
         hero_ui.add_space(4.0);
         hero_ui.add(
-            egui::Label::new(RichText::new(hint).size(11.0).color(Color32::from_rgb(0xB7, 0xB1, 0xC0)))
+            egui::Label::new(RichText::new(hint).size(11.0).color(Color32::from_rgb(0xC4, 0xB6, 0xDE)))
                 .wrap(),
         );
 
@@ -2050,7 +2163,7 @@ impl App {
         };
         hero_ui.add_space(2.0);
         hero_ui.add(
-            egui::Label::new(RichText::new(detail).size(11.0).color(Color32::from_rgb(0xB7, 0xB1, 0xC0)))
+            egui::Label::new(RichText::new(detail).size(11.0).color(Color32::from_rgb(0xC4, 0xB6, 0xDE)))
                 .wrap(),
         );
 
@@ -2058,13 +2171,13 @@ impl App {
         hero_ui.horizontal(|ui| {
             ui.label(RichText::new("Launcher data:")
                     .size(11.0)
-                    .color(Color32::from_rgb(0x8A, 0x84, 0x93)),
+                    .color(Color32::from_rgb(0xA0, 0x90, 0xC0)),
             );
             ui.add(
                 egui::Label::new(
                     RichText::new(config::root().to_string_lossy().to_string())
                         .size(11.0)
-                        .color(Color32::from_rgb(0xB7, 0xB1, 0xC0)),
+                        .color(Color32::from_rgb(0xC4, 0xB6, 0xDE)),
                 )
                 .truncate(),
             );
@@ -2223,7 +2336,7 @@ impl App {
                                 row,
                                 CornerRadius::same(8),
                                 if picked {
-                                    Color32::from_rgb(0x3A, 0x12, 0x30)
+                                    Color32::from_rgb(0x3E, 0x12, 0x40)
                                 } else {
                                     Color32::from_rgb(0x1A, 0x1A, 0x1A)
                                 },
@@ -2380,9 +2493,9 @@ impl App {
                                 &status,
                                 if installed { GOOD } else { MUTED },
                                 if installed {
-                                    Color32::from_rgb(0x0E, 0x3A, 0x2E)
+                                    Color32::from_rgb(0x0F, 0x40, 0x38)
                                 } else {
-                                    Color32::from_rgb(0x20, 0x20, 0x20)
+                                    Color32::from_rgb(0x22, 0x16, 0x3A)
                                 },
                             );
                         });
@@ -2573,7 +2686,7 @@ impl App {
         painter.rect_stroke(
             banner,
             CornerRadius::same(18),
-            Stroke::new(1.0_f32, Color32::from_rgb(0x24, 0x1D, 0x24)),
+            Stroke::new(1.0_f32, Color32::from_rgb(0x3F, 0x29, 0x68)),
             StrokeKind::Inside,
         );
         draw_text(
@@ -2589,7 +2702,7 @@ impl App {
             Pos2::new(banner.left() + 26.0, banner.top() + 88.0),
             "Every community build from Portwatch VI, scored by the people testing it.",
             12.0,
-            Color32::from_rgb(0xDC, 0xD6, 0xE4),
+            Color32::from_rgb(0xE8, 0xDC, 0xF8),
             FontFamily::Proportional,
         );
 
@@ -2628,7 +2741,7 @@ impl App {
         if !self.new_ports.is_empty() {
             ui.add_space(8.0);
             Frame {
-                fill: Color32::from_rgb(0x24, 0x10, 0x18),
+                fill: Color32::from_rgb(0x2A, 0x10, 0x2C),
                 stroke: Stroke::new(1.0_f32, ACCENT),
                 corner_radius: CornerRadius::same(12),
                 inner_margin: Margin::symmetric(14, 10),
@@ -2698,13 +2811,13 @@ impl App {
                         ui.painter().rect_filled(
                             body,
                             CornerRadius::same(10),
-                            Color32::from_rgb(0x24, 0x14, 0x22),
+                            Color32::from_rgb(0x2A, 0x16, 0x3C),
                         );
                     } else if response.hovered() {
                         ui.painter().rect_filled(
                             body,
                             CornerRadius::same(10),
-                            Color32::from_rgb(0x17, 0x17, 0x17),
+                            Color32::from_rgb(0x1A, 0x11, 0x2E),
                         );
                     }
 
@@ -2734,7 +2847,7 @@ impl App {
                     ui.painter().rect_filled(
                         bar,
                         CornerRadius::same(4),
-                        Color32::from_rgb(0x22, 0x22, 0x22),
+                        Color32::from_rgb(0x28, 0x1A, 0x48),
                     );
                     if build.scored {
                         let filled = Rect::from_min_size(
@@ -3084,7 +3197,7 @@ impl App {
                 ui.add_space(12.0);
                 ui.label(RichText::new(format!("Vi Launcher {} · native Rust build", config::VERSION))
                         .size(10.5)
-                        .color(Color32::from_rgb(0x6E, 0x68, 0x78)),
+                        .color(Color32::from_rgb(0x7E, 0x6E, 0xA0)),
                 );
                 ui.add_space(10.0);
             });
@@ -3133,7 +3246,7 @@ impl App {
 
 fn segment(ui: &mut egui::Ui, label: &str, on: bool, enabled: bool) -> bool {
     let fg = if !enabled {
-        Color32::from_rgb(0x5E, 0x59, 0x66)
+        Color32::from_rgb(0x76, 0x66, 0x9A)
     } else if on {
         Color32::WHITE
     } else {
@@ -3149,7 +3262,7 @@ fn segment(ui: &mut egui::Ui, label: &str, on: bool, enabled: bool) -> bool {
     let fill = if on && enabled {
         ACCENT
     } else if response.hovered() && enabled {
-        Color32::from_rgb(0x22, 0x22, 0x22)
+        Color32::from_rgb(0x28, 0x1A, 0x48)
     } else {
         Color32::TRANSPARENT
     };
@@ -3203,6 +3316,7 @@ impl eframe::App for App {
             .frame(Frame::default().fill(BG))
             .show(ctx, |ui| {
                 let area = ui.max_rect();
+                paint_backdrop(&ui.painter().with_clip_rect(area), area);
                 let console_height = (area.height() * 0.25).clamp(96.0, 142.0);
                 let console_rect = Rect::from_min_max(
                     Pos2::new(area.left(), area.bottom() - console_height),
@@ -3251,7 +3365,7 @@ impl eframe::App for App {
                 let color = if response.hovered() {
                     ACCENT
                 } else {
-                    Color32::from_rgb(0x2A, 0x2A, 0x2A)
+                    Color32::from_rgb(0x33, 0x22, 0x52)
                 };
                 ui.painter().rect_filled(rect, CornerRadius::same(3), color);
                 if response.drag_started() {
