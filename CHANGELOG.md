@@ -3,7 +3,7 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-setup.exe`). Windows 10/11 x64 only.
 
-## 2.0.2 — 2026-12-07
+## 2.0.3 — 2026-12-08
 
 ### Changed
 
@@ -19,7 +19,7 @@ All notable changes to Vi Launcher, newest first. Versions match the installer f
 ### Note
 
 - Builds 2.0.1 and older look for an `.msi` asset, so they cannot update themselves to this release. Install
-  `ViLauncher-2.0.2-setup.exe` once by hand; releases after it update normally.
+  `ViLauncher-2.0.3-setup.exe` once by hand; releases after it update normally.
 
 ## 2.0.1 — 2026-12-07
 
