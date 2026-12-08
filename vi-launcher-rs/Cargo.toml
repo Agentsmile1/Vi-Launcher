@@ -1,6 +1,6 @@
 [package]
 name = "vi-launcher"
-version = "2.0.3"
+version = "2.0.4"
 edition = "2021"
 description = "Vi Launcher - Xbox Series X|S compatibility launcher"
 
@@ -28,3 +28,6 @@ strip = true
 [[bin]]
 name = "ViLauncher"
 path = "src/main.rs"
+
+[build-dependencies]
+winresource = "0.1"

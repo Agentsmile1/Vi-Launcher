@@ -3,6 +3,14 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-setup.exe`). Windows 10/11 x64 only.
 
+## 2.0.4 — 2026-12-08
+
+### Changed
+
+- **The launcher exe carries the Vi Launcher icon.** `build.rs` embeds `assets\app.ico` and the product
+  and version information into `ViLauncher.exe`, so Explorer, the taskbar, a pinned shortcut and the setup
+  show the app icon instead of the generic Windows executable icon.
+
 ## 2.0.3 — 2026-12-08
 
 ### Changed
