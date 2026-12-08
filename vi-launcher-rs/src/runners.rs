@@ -7,8 +7,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::config::{self, AppConfig};
-use crate::model::{RunnerDependency, RunnerProfile};
+use crate::model::{self, RunnerDependency, RunnerProfile};
 use crate::net;
+use crate::net::PortBuild;
 
 /// Marks a source folder that holds an unpacked GitHub release instead of a build.
 pub const RELEASE_MARKER: &str = ".vi-release";
@@ -92,6 +93,103 @@ pub fn exe_path(profile: &RunnerProfile) -> String {
 pub fn is_installed(profile: &RunnerProfile) -> bool {
     let exe = exe_path(profile);
     !exe.is_empty() && Path::new(&exe).is_file()
+}
+
+/// Portwatch renames ports every now and then. Everything the launcher keeps for a port — its
+/// `sources\` folder, the version recorded for it and the selection — is named after the port, so
+/// a rename would otherwise leave the built copy behind under the old name and the port would
+/// look uninstalled. This follows the feed's own build key (which survives a rename) to the new
+/// name and moves the folder, the recorded version and the current selection with it.
+///
+/// Returns whether `config` changed (the caller saves it) and the lines to log.
+pub fn adopt_renamed_ports(config: &mut AppConfig, builds: &[PortBuild]) -> (bool, Vec<String>) {
+    adopt_renamed_ports_in(config, builds, &config::sources_dir())
+}
+
+fn adopt_renamed_ports_in(
+    config: &mut AppConfig,
+    builds: &[PortBuild],
+    sources: &Path,
+) -> (bool, Vec<String>) {
+    let mut notes = Vec::new();
+    let mut changed = false;
+    let mut moved = false;
+
+    for build in builds {
+        let name = build.name.trim();
+        if name.is_empty() || build.repo.trim().is_empty() {
+            continue;
+        }
+
+        let key = if build.key.trim().is_empty() {
+            model::repo_key(&build.repo)
+        } else {
+            build.key.trim().to_string()
+        };
+        let current_name = name.to_string();
+        let previous = config.port_names.get(&key).cloned().unwrap_or_default();
+        if previous == current_name {
+            continue;
+        }
+
+        let current_id = model::port_folder_id(&current_name);
+        // A port seen for the first time: take over a folder an older launcher made from the
+        // repository name. A port seen before: the folder is named after its previous name.
+        let from_id = if previous.is_empty() {
+            let legacy = model::legacy_port_folder_id(&build.repo);
+            sources.join(&legacy).is_dir().then_some(legacy)
+        } else {
+            Some(model::port_folder_id(&previous))
+        };
+
+        if let Some(from_id) = from_id.filter(|id| *id != current_id) {
+            let from = sources.join(&from_id);
+            let to = sources.join(&current_id);
+            if from.is_dir() && !to.exists() {
+                match std::fs::rename(&from, &to) {
+                    Ok(()) => {
+                        notes.push(format!(
+                            "[..] {current_name} was renamed on Portwatch; its copy moved from sources\\{from_id} to sources\\{current_id}."
+                        ));
+                        if let Some(version) = config.installed_versions.remove(&from_id) {
+                            config.installed_versions.insert(current_id.clone(), version);
+                        }
+                        if config.selected_runner_id == from_id {
+                            config.selected_runner_id = current_id.clone();
+                        }
+                        moved = true;
+                    }
+                    Err(err) => {
+                        // Keep the old name on record, so the next start tries the move again
+                        // instead of forgetting where the installed copy is.
+                        notes.push(format!(
+                            "[!!] {current_name}: sources\\{from_id} could not be renamed to sources\\{current_id}: {err}"
+                        ));
+                        continue;
+                    }
+                }
+            }
+        }
+
+        if !previous.is_empty() && config.picked_port.eq_ignore_ascii_case(&previous) {
+            config.picked_port = current_name.clone();
+            notes.push(format!("[..] Your picked port is now {current_name}."));
+        }
+        // Record the pick under the port's key too, so the next rename needs no name to match.
+        if config.picked_port_key.trim().is_empty()
+            && config.picked_port.eq_ignore_ascii_case(&current_name)
+        {
+            config.picked_port_key = key.clone();
+        }
+
+        config.port_names.insert(key, current_name);
+        changed = true;
+    }
+
+    if moved {
+        invalidate_exe_cache();
+    }
+    (changed, notes)
 }
 
 /// True when the runner's package ships its own launch script (CNF/larp does).
@@ -960,5 +1058,106 @@ mod tests {
         assert!(target.is_file());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn port(key: &str, name: &str, repo: &str) -> PortBuild {
+        PortBuild {
+            key: key.to_string(),
+            name: name.to_string(),
+            repo: repo.to_string(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_renamed_port_takes_its_installed_copy_with_it() {
+        let sources = std::env::temp_dir().join(format!("vi-port-rename-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&sources);
+
+        // The port the launcher already knows, with its built copy in a folder named after it.
+        let old_id = model::port_folder_id("Old Name");
+        std::fs::create_dir_all(sources.join(&old_id)).expect("temp dir");
+        std::fs::write(sources.join(&old_id).join("victory.exe"), b"stub").expect("stub exe");
+
+        let mut config = AppConfig::default();
+        config
+            .port_names
+            .insert("oldname".to_string(), "Old Name".to_string());
+        config.picked_port = "Old Name".to_string();
+        config.picked_port_key = "oldname".to_string();
+        config.selected_runner_id = old_id.clone();
+        config
+            .installed_versions
+            .insert(old_id.clone(), "abc1234".to_string());
+
+        // Portwatch renamed the port; the feed's own build key stayed the same.
+        let builds = [port("oldname", "New Name", "someone/oldrepo")];
+        let (changed, notes) = adopt_renamed_ports_in(&mut config, &builds, &sources);
+
+        assert!(changed);
+        assert!(
+            !sources.join(&old_id).is_dir(),
+            "the old folder is gone: {notes:?}"
+        );
+        let moved = sources.join(model::port_folder_id("New Name"));
+        assert!(
+            moved.join("victory.exe").is_file(),
+            "the built copy moved with it"
+        );
+        assert_eq!(config.selected_runner_id, model::port_folder_id("New Name"));
+        assert_eq!(config.installed_versions[&config.selected_runner_id], "abc1234");
+        assert_eq!(config.picked_port, "New Name");
+        assert!(notes.iter().any(|note| note.contains("was renamed")));
+
+        // A second rename — now also to a new repository — follows the folder again rather than
+        // starting from scratch, because the port's key is already on record.
+        let builds = [port("oldname", "Newest Name", "someone/newrepo")];
+        let (changed, _) = adopt_renamed_ports_in(&mut config, &builds, &sources);
+        assert!(changed);
+        let renamed = sources.join(model::port_folder_id("Newest Name"));
+        assert!(
+            renamed.join("victory.exe").is_file(),
+            "the copy followed the second name"
+        );
+        assert!(!moved.is_dir(), "the folder for the previous name is gone");
+        assert_eq!(config.picked_port, "Newest Name");
+
+        // An unchanged name leaves the folder alone.
+        let (changed, notes) = adopt_renamed_ports_in(&mut config, &builds, &sources);
+        assert!(!changed);
+        assert!(notes.is_empty());
+
+        let _ = std::fs::remove_dir_all(&sources);
+    }
+
+    #[test]
+    fn an_install_named_after_its_repository_is_adopted() {
+        let sources = std::env::temp_dir().join(format!("vi-port-legacy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&sources);
+
+        // What a launcher before this change left behind: the folder is named after the repo.
+        let legacy = model::legacy_port_folder_id("someone/oldrepo");
+        std::fs::create_dir_all(sources.join(&legacy)).expect("temp dir");
+        std::fs::write(sources.join(&legacy).join("victory.exe"), b"stub").expect("stub exe");
+
+        let mut config = AppConfig::default();
+        config.selected_runner_id = legacy.clone();
+        config
+            .installed_versions
+            .insert(legacy.clone(), "abc1234".to_string());
+
+        let builds = [port("someport", "Some Port", "someone/oldrepo")];
+        let (_changed, notes) = adopt_renamed_ports_in(&mut config, &builds, &sources);
+
+        let adopted = model::port_folder_id("Some Port");
+        assert!(
+            sources.join(&adopted).join("victory.exe").is_file(),
+            "the old install is adopted: {notes:?}"
+        );
+        assert!(!sources.join(&legacy).is_dir());
+        assert_eq!(config.selected_runner_id, adopted);
+        assert_eq!(config.installed_versions[&adopted], "abc1234");
+
+        let _ = std::fs::remove_dir_all(&sources);
     }
 }

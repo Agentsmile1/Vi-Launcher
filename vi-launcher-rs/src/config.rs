@@ -60,6 +60,8 @@ pub struct AppConfig {
     pub game_exe: String,
     pub selected_runner_id: String,
     pub picked_port: String,
+    /// The Portwatch build key of the picked port, which survives a rename.
+    pub picked_port_key: String,
     pub watch_ports: bool,
     pub auto_check_launcher: bool,
     pub watch_minutes: i32,
@@ -68,6 +70,9 @@ pub struct AppConfig {
     pub console_mode: HashMap<String, String>,
     pub runner_gpu: HashMap<String, String>,
     pub installed_versions: HashMap<String, String>,
+    /// The last name seen for each Portwatch build key, so a rename can be followed to the
+    /// folder the port was installed in.
+    pub port_names: HashMap<String, String>,
 }
 
 impl Default for AppConfig {
@@ -77,6 +82,7 @@ impl Default for AppConfig {
             game_exe: String::new(),
             selected_runner_id: String::new(),
             picked_port: String::new(),
+            picked_port_key: String::new(),
             watch_ports: true,
             auto_check_launcher: true,
             watch_minutes: 5,
@@ -85,6 +91,7 @@ impl Default for AppConfig {
             console_mode: HashMap::new(),
             runner_gpu: HashMap::new(),
             installed_versions: HashMap::new(),
+            port_names: HashMap::new(),
         }
     }
 }

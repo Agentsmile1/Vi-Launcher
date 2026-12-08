@@ -884,6 +884,21 @@ impl App {
     }
 
     fn rebuild_runners(&mut self) {
+        // Portwatch renames ports now and then; move the installed copy to the port's new folder
+        // before the list is rebuilt, so it does not look uninstalled after a rename.
+        let builds = self
+            .ports
+            .as_ref()
+            .map(|ports| ports.builds.clone())
+            .unwrap_or_default();
+        let (renamed, notes) = runners::adopt_renamed_ports(&mut self.config, &builds);
+        for note in notes {
+            self.log_line(note);
+        }
+        if renamed {
+            self.config.save();
+        }
+
         let mut merged = self.base_runners.clone();
         let mut known: HashSet<String> = merged
             .iter()
@@ -904,7 +919,12 @@ impl App {
                 if !known.insert(key) {
                     continue;
                 }
-                merged.push(model::tracker_runner(build));
+                // Two ports can slugify to the same folder name; the best-ranked one keeps it.
+                let runner = model::tracker_runner(build);
+                if merged.iter().any(|other| other.id == runner.id) {
+                    continue;
+                }
+                merged.push(runner);
                 added += 1;
             }
         }
@@ -1766,6 +1786,7 @@ impl App {
                     if response.clicked() {
                         clicked = Some(runner.id.clone());
                     }
+
                     response.on_hover_cursor(egui::CursorIcon::PointingHand);
                 }
             });
@@ -2286,15 +2307,30 @@ impl App {
         response.on_hover_text("Join the Vi Launcher Discord (opens in your browser).");
     }
 
+    /// The picked Portwatch build is matched by the feed's own build key, which survives a
+    /// rename; a pick saved by an older launcher only stores the name, so the name is a fallback.
+    fn is_picked(&self, key: &str, name: &str) -> bool {
+        let picked_key = self.config.picked_port_key.trim();
+        if !picked_key.is_empty() {
+            return key.eq_ignore_ascii_case(picked_key);
+        }
+        !self.config.picked_port.trim().is_empty()
+            && name.eq_ignore_ascii_case(self.config.picked_port.trim())
+    }
+
+    fn pick_port(&mut self, key: &str, name: &str) {
+        self.config.picked_port = name.to_string();
+        self.config.picked_port_key = key.to_string();
+        self.config.save();
+        self.log_line(format!("[..] Your port: {name}."));
+    }
+
     fn picked_build(&self) -> Option<net::PortBuild> {
         let ports = self.ports.as_ref()?;
         ports
             .builds
             .iter()
-            .find(|build| {
-                !self.config.picked_port.trim().is_empty()
-                    && build.name.eq_ignore_ascii_case(&self.config.picked_port)
-            })
+            .find(|build| self.is_picked(&build.key, &build.name))
             .cloned()
     }
 
@@ -2343,7 +2379,7 @@ impl App {
 
     fn port_pick_card(&mut self, ui: &mut egui::Ui) {
         let mut refresh = false;
-        let mut clicked: Option<String> = None;
+        let mut clicked: Option<(String, String)> = None;
         let mut open_repo: Option<String> = None;
         let mut go_ports = false;
 
@@ -2377,7 +2413,7 @@ impl App {
                 .max_height(150.0)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    let builds: Vec<(String, bool, f64, i32)> = self
+                    let builds: Vec<(String, String, bool, f64, i32)> = self
                         .ports
                         .as_ref()
                         .map(|ports| {
@@ -2385,7 +2421,15 @@ impl App {
                                 .builds
                                 .iter()
                                 .take(40)
-                                .map(|build| (build.name.clone(), build.scored, build.score, build.rank))
+                                .map(|build| {
+                                    (
+                                        build.key.clone(),
+                                        build.name.clone(),
+                                        build.scored,
+                                        build.score,
+                                        build.rank,
+                                    )
+                                })
                                 .collect()
                         })
                         .unwrap_or_default();
@@ -2401,8 +2445,8 @@ impl App {
                         );
                     }
 
-                    for (name, scored, score, rank) in builds {
-                        let picked = self.config.picked_port.eq_ignore_ascii_case(&name);
+                    for (key, name, scored, score, rank) in builds {
+                        let picked = self.is_picked(&key, &name);
                         let (row, response) = ui
                             .allocate_exact_size(Vec2::new(ui.available_width(), 26.0), Sense::click());
                         if picked || response.hovered() {
@@ -2452,7 +2496,7 @@ impl App {
                         );
 
                         if response.clicked() {
-                            clicked = Some(name.clone());
+                            clicked = Some((key.clone(), name.clone()));
                         }
                     }
                 });
@@ -2510,10 +2554,8 @@ impl App {
             };
             Self::open_target(&url);
         }
-        if let Some(name) = clicked {
-            self.config.picked_port = name.clone();
-            self.config.save();
-            self.log_line(format!("[..] Your port: {name}."));
+        if let Some((key, name)) = clicked {
+            self.pick_port(&key, &name);
         }
     }
 
@@ -2730,7 +2772,7 @@ impl App {
     fn ports_page(&mut self, ui: &mut egui::Ui) {
         let mut refresh = false;
         let mut open_tracker = false;
-        let mut clicked: Option<String> = None;
+        let mut clicked: Option<(String, String)> = None;
         let mut open_repo: Option<String> = None;
         let mut dismiss = false;
 
@@ -2876,7 +2918,7 @@ impl App {
                     .unwrap_or_default();
 
                 for build in &builds {
-                    let picked = self.config.picked_port.eq_ignore_ascii_case(&build.name);
+                    let picked = self.is_picked(&build.key, &build.name);
                     let (row, response) = ui
                         .allocate_exact_size(Vec2::new(ui.available_width(), 40.0), Sense::click());
                     let body = row.shrink2(Vec2::new(0.0, 2.0));
@@ -2981,7 +3023,7 @@ impl App {
                     );
 
                     if response.clicked() {
-                        clicked = Some(build.name.clone());
+                        clicked = Some((build.key.clone(), build.name.clone()));
                     }
                     if response.double_clicked() {
                         open_repo = Some(build.repo.clone());
@@ -3011,10 +3053,8 @@ impl App {
         if dismiss {
             self.new_ports.clear();
         }
-        if let Some(name) = clicked {
-            self.config.picked_port = name.clone();
-            self.config.save();
-            self.log_line(format!("[..] Your port: {name}."));
+        if let Some((key, name)) = clicked {
+            self.pick_port(&key, &name);
         }
         if let Some(repo) = open_repo {
             if !repo.trim().is_empty() {

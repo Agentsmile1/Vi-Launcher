@@ -145,6 +145,18 @@ pub fn port_dependencies() -> Vec<RunnerDependency> {
     ]
 }
 
+/// The `sources\` folder a Portwatch port is installed in, named after the port.
+///
+pub fn port_folder_id(name: &str) -> String {
+    format!("port-{}", slug(name))
+}
+
+/// The folder name builds before 2.1.0 used, taken from the repository, so an install made by an
+/// older launcher is still found and moved to the port's current name.
+pub fn legacy_port_folder_id(repo: &str) -> String {
+    format!("port-{}", slug(repo.trim()))
+}
+
 /// A Portwatch build as a runner: clone, auto-detect the build and launch the newest exe.
 pub fn tracker_runner(build: &PortBuild) -> RunnerProfile {
     let repo = build.repo.trim();
@@ -160,8 +172,16 @@ pub fn tracker_runner(build: &PortBuild) -> RunnerProfile {
         "Portwatch build, still being tested.".to_string()
     };
 
+    // The folder follows the port's name; `runners::adopt_renamed_ports` moves the installed copy
+    // when Portwatch renames the port, so nothing has to be built again.
+    let folder = port_folder_id(&build.name);
+
     RunnerProfile {
-        id: format!("port-{}", slug(repo)),
+        id: if folder == "port-" {
+            legacy_port_folder_id(repo)
+        } else {
+            folder
+        },
         name: build.name.clone(),
         git_url: url,
         dependencies: port_dependencies(),
@@ -177,6 +197,7 @@ pub fn tracker_runner(build: &PortBuild) -> RunnerProfile {
 pub fn is_cnf_runner(runner: Option<&RunnerProfile>) -> bool {
     runner.is_some_and(|runner| {
         runner.id.eq_ignore_ascii_case("port-gamingwithhomie-larp")
+            || runner.git_url.to_ascii_lowercase().contains("gamingwithhomie/larp")
             || runner.name.to_ascii_lowercase().contains("cnf")
     })
 }

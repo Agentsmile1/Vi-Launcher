@@ -61,6 +61,9 @@ fn num_of(value: &serde_json::Value, key: &str) -> f64 {
 
 #[derive(Clone, Debug, Default)]
 pub struct PortBuild {
+    /// The feed's own key for this build. It stays the same when the port is renamed, which is
+    /// what lets a rename be told apart from a different port.
+    pub key: String,
     pub rank: i32,
     pub name: String,
     pub repo: String,
@@ -141,6 +144,7 @@ pub fn fetch_ports() -> Result<PortsSnapshot, String> {
             }
 
             builds.push(PortBuild {
+                key: key.clone(),
                 rank: 0,
                 name,
                 repo: str_of(entry, "repo"),
