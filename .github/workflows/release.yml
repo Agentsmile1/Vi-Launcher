@@ -42,13 +42,26 @@ jobs:
         working-directory: vi-launcher-rs
         run: cargo test --release
 
+      # Inno Setup's own installer does not install headless on a runner, so install it here and hand the
+      # compiler to the publish script instead of letting it download a portable copy.
+      - name: Install Inno Setup
+        id: inno
+        run: |
+          choco install innosetup --no-progress -y
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (-not $iscc) { throw 'Inno Setup was not found after installation.' }
+          "iscc=$iscc" >> $env:GITHUB_OUTPUT
+
       # Publish-Release.ps1 is the one place that knows how a release is built: it reads the version
-      # from vi-launcher-rs\Cargo.toml, refuses a mismatch, installs Inno Setup into .tools when it is
-      # missing, builds dist\ViLauncher-<version>-setup.exe and writes its .sha256. -SkipUpload stops it
-      # before the gh step; the release itself is created by the upload action below.
+      # from vi-launcher-rs\Cargo.toml, refuses a mismatch, builds dist\ViLauncher-<version>-setup.exe
+      # and writes its .sha256. -SkipUpload stops it before the gh step; the release itself is created
+      # by the upload action below.
       - name: Build setup.exe
         working-directory: Vi Launcher
-        run: ./installer/Publish-Release.ps1 -Version '${{ steps.version.outputs.version }}' -SkipUpload
+        run: ./installer/Publish-Release.ps1 -Version '${{ steps.version.outputs.version }}' -Iscc '${{ steps.inno.outputs.iscc }}' -SkipUpload
 
       - name: Publish setup and checksum to the release
         uses: softprops/action-gh-release@v2

@@ -7,11 +7,15 @@
       .\installer\Publish-Release.ps1 -Draft       # create it as a draft first
       .\installer\Publish-Release.ps1 -SkipUpload  # build the setup.exe and .sha256 only
 
+      .\installer\Publish-Release.ps1 -Iscc 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+                                                 # use an Inno Setup that is already installed
+
   Needs the Rust toolchain (cargo), the Inno Setup compiler at .tools\InnoSetup6\ISCC.exe
   (installed there automatically when missing), and a signed-in GitHub CLI (`gh`).
 #>
 param(
     [string]$Version,
+    [string]$Iscc,
     [switch]$Draft,
     [switch]$SkipUpload
 )
@@ -66,16 +70,23 @@ try {
     Copy-Item -LiteralPath (Join-Path $rust 'target\release\ViLauncher.exe') -Destination $publishDir
     Copy-Item -LiteralPath (Join-Path $project 'Data\runners.json') -Destination (Join-Path $publishDir 'Data')
 
-    $iscc = Join-Path $project '.tools\InnoSetup6\ISCC.exe'
-    if (-not (Test-Path -LiteralPath $iscc)) {
-        Write-Host 'Inno Setup is not in .tools; installing it there without touching the system.'
-        $downloaded = Join-Path $env:TEMP 'innosetup-portable.exe'
-        Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' -OutFile $downloaded
-        Start-Process -FilePath $downloaded -Wait -ArgumentList @(
-            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/PORTABLE=1',
-            "/DIR=$(Join-Path $project '.tools\InnoSetup6')"
-        )
-        if (-not (Test-Path -LiteralPath $iscc)) { throw 'Inno Setup could not be installed.' }
+    # -Iscc uses a compiler that is already on the machine (CI installs Inno Setup itself); without it
+    # the script keeps a portable copy in .tools, so a normal run never installs anything system-wide.
+    if ($Iscc) {
+        $iscc = $Iscc
+        if (-not (Test-Path -LiteralPath $iscc)) { throw "No Inno Setup compiler at $iscc." }
+    } else {
+        $iscc = Join-Path $project '.tools\InnoSetup6\ISCC.exe'
+        if (-not (Test-Path -LiteralPath $iscc)) {
+            Write-Host 'Inno Setup is not in .tools; installing it there without touching the system.'
+            $downloaded = Join-Path $env:TEMP 'innosetup-portable.exe'
+            Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' -OutFile $downloaded
+            Start-Process -FilePath $downloaded -Wait -ArgumentList @(
+                '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/PORTABLE=1',
+                "/DIR=$(Join-Path $project '.tools\InnoSetup6')"
+            )
+            if (-not (Test-Path -LiteralPath $iscc)) { throw 'Inno Setup could not be installed.' }
+        }
     }
 
     New-Item -ItemType Directory -Path (Join-Path $project 'dist') -Force | Out-Null
