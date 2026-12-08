@@ -3,6 +3,15 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-setup.exe`). Windows 10/11 x64 only.
 
+## 2.0.9 — 2026-12-08
+
+### Changed
+
+- **Releases are built and published by GitHub Actions.** Pushing a `v<version>` tag now runs the launcher's
+  tests on a Windows runner, builds `ViLauncher-<version>-setup.exe` with Inno Setup, and attaches the setup
+  and its SHA-256 to the GitHub release, so a release no longer has to be built and uploaded by hand. The
+  asset names and the updater are unchanged.
+
 ## 2.0.8 — 2026-12-08
 
 ### Added
