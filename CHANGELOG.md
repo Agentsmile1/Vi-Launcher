@@ -3,6 +3,21 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-setup.exe`). Windows 10/11 x64 only.
 
+## 2.1.0 — 2026-12-08
+
+### Fixed
+
+- **A port keeps its place when Portwatch renames it.** An installed port lived in a folder named after
+  its repository, and the picked port was matched by its name, so a rename on Portwatch — or the
+  repository moving — left the launcher looking in the wrong folder: the port you had already built showed
+  as **not installed**, and your picked port disappeared from Home and Ports. A port now lives in
+  `sources\port-<its name>`, and the feed's own build key, which survives a rename, moves the folder, its
+  recorded version, the current selection and your pick over to the new name. Each move is written to the
+  console and `app.log`.
+- **Installs from earlier builds are taken over.** Folders an older launcher named after the repository
+  (`sources\port-owner-repo`) are moved to the port's current name on the first start after updating, so a
+  port that is already built does not have to be built again.
+
 ## 2.0.9 — 2026-12-08
 
 ### Changed
