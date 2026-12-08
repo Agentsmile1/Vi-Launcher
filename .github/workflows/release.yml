@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vi-launcher-rs
+
+      - name: Read version from the tag
+        id: version
+        run: |
+          $version = "${{ github.ref_name }}" -replace '^[vV]', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Tag '${{ github.ref_name }}' is not a v<major>.<minor>.<build> version tag."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Run tests
+        working-directory: vi-launcher-rs
+        run: cargo test --release
+
+      # Publish-Release.ps1 is the one place that knows how a release is built: it reads the version
+      # from vi-launcher-rs\Cargo.toml, refuses a mismatch, installs Inno Setup into .tools when it is
+      # missing, builds dist\ViLauncher-<version>-setup.exe and writes its .sha256. -SkipUpload stops it
+      # before the gh step; the release itself is created by the upload action below.
+      - name: Build setup.exe
+        working-directory: Vi Launcher
+        run: ./installer/Publish-Release.ps1 -Version '${{ steps.version.outputs.version }}' -SkipUpload
+
+      - name: Publish setup and checksum to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Vi Launcher ${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: |
+            Vi Launcher/dist/ViLauncher-${{ steps.version.outputs.version }}-setup.exe
+            Vi Launcher/dist/ViLauncher-${{ steps.version.outputs.version }}-setup.exe.sha256
