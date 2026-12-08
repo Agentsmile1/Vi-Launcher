@@ -3,6 +3,20 @@
 All notable changes to Vi Launcher, newest first. Versions match the installer file name
 (`ViLauncher-<version>-setup.exe`). Windows 10/11 x64 only.
 
+## 2.0.8 — 2026-12-08
+
+### Added
+
+- **Only one launcher at a time.** Opening Vi Launcher while it is already running now brings the existing
+  window forward and closes the new copy instead of starting a second one, so two processes can no longer
+  fight over the same config file. A minimised launcher is restored to the front.
+
+### Changed
+
+- **The hero's Discord button shows the Discord logo.** The round community button in the bottom-right of the
+  hero used to draw a plain "D"; it now draws the Discord mark, cropped to a circle and loaded once at
+  startup, with the same hover brightening and the letter kept only as a fallback.
+
 ## 2.0.7 — 2026-12-08
 
 ### Fixed

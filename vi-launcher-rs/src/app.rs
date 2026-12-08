@@ -741,6 +741,7 @@ pub struct App {
     hero_tex: Option<egui::TextureHandle>,
     promo_tex: Option<egui::TextureHandle>,
     app_tex: Option<egui::TextureHandle>,
+    discord_tex: Option<egui::TextureHandle>,
     avatars: HashMap<String, egui::TextureHandle>,
     avatar_loading: HashSet<String>,
     avatar_failed: HashSet<String>,
@@ -802,6 +803,12 @@ impl App {
             // Portwatch's banner art is decoded the first time that page is opened.
             promo_tex: None,
             app_tex: texture_scaled(&ctx, "app", include_bytes!("../assets/app.png"), 256),
+            discord_tex: texture_scaled(
+                &ctx,
+                "discord",
+                include_bytes!("../assets/discord.png"),
+                128,
+            ),
             avatars: HashMap::new(),
             avatar_loading: HashSet::new(),
             avatar_failed: HashSet::new(),
@@ -2247,16 +2254,31 @@ impl App {
             Vec2::splat(48.0),
         );
         let response = ui.interact(fab, ui.id().with("discord"), Sense::click());
-        painter.circle_filled(
-            fab.center(),
-            24.0,
-            if response.hovered() {
-                lighten(ACCENT2, 0.12)
+        if let Some(texture) = self.discord_tex.as_ref() {
+            // The asset is already a circle with transparent corners, so this keeps the round button.
+            let shade = if response.hovered() {
+                Color32::from_rgb(0xE6, 0xE0, 0xFF)
             } else {
-                ACCENT2
-            },
-        );
-        draw_centered(&painter, fab, "D", 18.0, Color32::WHITE, family_bold());
+                Color32::WHITE
+            };
+            painter.image(
+                texture.id(),
+                fab,
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                shade,
+            );
+        } else {
+            painter.circle_filled(
+                fab.center(),
+                24.0,
+                if response.hovered() {
+                    lighten(ACCENT2, 0.12)
+                } else {
+                    ACCENT2
+                },
+            );
+            draw_centered(&painter, fab, "D", 18.0, Color32::WHITE, family_bold());
+        }
         if response.clicked() {
             Self::open_target(DISCORD_INVITE);
             self.log_line("[..] Opening the Discord invite…".to_string());
