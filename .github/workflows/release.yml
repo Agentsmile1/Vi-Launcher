@@ -95,6 +95,10 @@ jobs:
             pkg-config libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
             libxkbcommon-dev libwayland-dev libgl1-mesa-dev libegl1-mesa-dev
 
+      - name: Read version from the tag
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
       - name: Run tests
         working-directory: vi-launcher-rs
         run: cargo test --release
@@ -109,8 +113,7 @@ jobs:
         working-directory: vi-launcher-rs
         run: |
           set -euo pipefail
-          version="${{ github.ref_name }}"
-          version="${version#v}"
+          version="${{ steps.version.outputs.version }}"
           mkdir -p dist/package
           cp target/release/ViLauncher dist/package/
           cp assets/runners.json dist/package/
@@ -121,9 +124,9 @@ jobs:
       - name: Publish the Linux build to the release
         uses: softprops/action-gh-release@v2
         with:
-          name: Vi Launcher ${{ github.ref_name }}
+          name: Vi Launcher ${{ steps.version.outputs.version }}
           make_latest: true
           fail_on_unmatched_files: true
           files: |
-            vi-launcher-rs/dist/ViLauncher-${{ github.ref_name }}-linux-x86_64.zip
-            vi-launcher-rs/dist/ViLauncher-${{ github.ref_name }}-linux-x86_64.zip.sha256
+            vi-launcher-rs/dist/ViLauncher-${{ steps.version.outputs.version }}-linux-x86_64.zip
+            vi-launcher-rs/dist/ViLauncher-${{ steps.version.outputs.version }}-linux-x86_64.zip.sha256
