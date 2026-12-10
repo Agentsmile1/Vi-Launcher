@@ -14,8 +14,6 @@ use crate::net::PortBuild;
 /// Marks a source folder that holds an unpacked GitHub release instead of a build.
 pub const RELEASE_MARKER: &str = ".vi-release";
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
 fn exe_cache() -> &'static Mutex<HashMap<String, (String, Instant)>> {
     static CACHE: OnceLock<Mutex<HashMap<String, (String, Instant)>>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
@@ -399,10 +397,22 @@ pub fn package_launch(
 
     let cmd_script = package_root.join(if mode == "s" { "series-s.cmd" } else { "series-x.cmd" });
     if cmd_script.is_file() {
+        // stdin is closed by the caller, so the wrapper's trailing `pause` returns when the game
+        // closes: that is Windows' `<nul`. Wine's own cmd.exe runs the same script on Linux.
+        #[cfg(windows)]
+        let (file, arguments) = (
+            "cmd.exe".to_string(),
+            format!("/c call \"{}\" <nul", cmd_script.display()),
+        );
+        #[cfg(not(windows))]
+        let (file, arguments) = (
+            crate::sys::wine_program().to_string(),
+            format!("cmd /c call \"{}\"", cmd_script.display()),
+        );
+
         return Some(PackageLaunch {
-            file: "cmd.exe".to_string(),
-            // stdin from NUL: the wrapper's trailing `pause` returns when the game closes.
-            arguments: format!("/c call \"{}\" <nul", cmd_script.display()),
+            file,
+            arguments,
             working_directory: package_root,
             description: format!(
                 "Started with {}.",
@@ -411,6 +421,11 @@ pub fn package_launch(
         });
     }
 
+    // Wine has no PowerShell, so on Linux the runner exe is started directly instead.
+    #[cfg(not(windows))]
+    return None;
+
+    #[allow(unreachable_code)]
     let mut arguments = format!("-NoProfile -ExecutionPolicy Bypass -File \"{}\"", script.display());
     if mode == "s" {
         arguments.push_str(" -SeriesS");
@@ -497,16 +512,37 @@ pub fn run_process(
     log_line: &(dyn Fn(String) + Send + Sync),
     cancel: &AtomicBool,
 ) -> i32 {
-    use std::os::windows::process::CommandExt;
-
     if cancel.load(Ordering::SeqCst) {
         return -1;
     }
 
     let mut command = Command::new(file);
+    crate::sys::arg_line(&mut command, arguments);
+    run_command(command, cwd, env, log_line, cancel)
+}
+
+/// Runs one line through the platform shell: `cmd.exe /c` on Windows, `sh -c` on Linux.
+pub fn run_shell_line(
+    line: &str,
+    cwd: Option<&Path>,
+    log_line: &(dyn Fn(String) + Send + Sync),
+    cancel: &AtomicBool,
+) -> i32 {
+    if cancel.load(Ordering::SeqCst) {
+        return -1;
+    }
+    run_command(crate::sys::shell_command(line), cwd, &[], log_line, cancel)
+}
+
+fn run_command(
+    mut command: Command,
+    cwd: Option<&Path>,
+    env: &[(String, String)],
+    log_line: &(dyn Fn(String) + Send + Sync),
+    cancel: &AtomicBool,
+) -> i32 {
+    crate::sys::quiet(&mut command);
     command
-        .raw_arg(arguments)
-        .creation_flags(CREATE_NO_WINDOW)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .stdin(Stdio::null());
@@ -521,7 +557,10 @@ pub fn run_process(
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(_) => {
-            log_line(format!("[!!] {file} is not installed or not on PATH."));
+            log_line(format!(
+                "[!!] {} is not installed or not on PATH.",
+                command.get_program().to_string_lossy()
+            ));
             return -1;
         }
     };
@@ -553,12 +592,7 @@ pub fn run_process(
             }
 
             if cancel.load(Ordering::SeqCst) {
-                let _ = Command::new("taskkill")
-                    .raw_arg(format!("/F /T /PID {}", child.id()))
-                    .creation_flags(CREATE_NO_WINDOW)
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null())
-                    .status();
+                crate::sys::kill_tree(child.id());
                 let _ = child.kill();
                 return -1;
             }
@@ -581,6 +615,23 @@ impl GameHandle {
     }
 }
 
+/// The program and argument line that start a runner.
+///
+/// A Windows build runs directly on Windows. On Linux every port is a Windows exe, so Wine runs it.
+fn launch_command(exe: &str, args: &str) -> (String, String) {
+    #[cfg(windows)]
+    {
+        (exe.to_string(), args.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        (
+            crate::sys::wine_program().to_string(),
+            format!("\"{exe}\" {args}"),
+        )
+    }
+}
+
 /// Starts the runner with the game, exactly as the .NET launcher did.
 pub fn spawn_game(
     profile: &RunnerProfile,
@@ -588,11 +639,19 @@ pub fn spawn_game(
     console: Option<&str>,
     log_line: Arc<dyn Fn(String) + Send + Sync>,
 ) -> Result<GameHandle, String> {
-    use std::os::windows::process::CommandExt;
-
     let exe = exe_path(profile);
     if !Path::new(&exe).is_file() {
         return Err(format!("{} is not installed. Press Install to try again.", profile.name));
+    }
+
+    // GTA VI has no native Linux port, so every Portwatch build is a Windows exe and has to run
+    // under Wine.
+    if !crate::sys::IS_WINDOWS && !crate::sys::has_wine() {
+        return Err(
+            "Wine is not installed, so a Windows port cannot start. Install it with your package \
+             manager (for example `sudo apt install wine`) and try again."
+                .to_string(),
+        );
     }
 
     let (args, env, summary) = build_launch(profile, config);
@@ -616,10 +675,10 @@ pub fn spawn_game(
 
         package_root = Some(package.working_directory.clone());
         command = Command::new(&package.file);
+        crate::sys::arg_line(&mut command, &package.arguments);
+        crate::sys::quiet(&mut command);
         command
-            .raw_arg(&package.arguments)
             .current_dir(&package.working_directory)
-            .creation_flags(CREATE_NO_WINDOW)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .stdin(Stdio::null());
@@ -630,13 +689,14 @@ pub fn spawn_game(
             exe_dir
         };
 
+        let (program, line) = launch_command(&exe, &args);
         log_line(format!("> \"{exe}\" {args}"));
         package_root = None;
-        command = Command::new(&exe);
+        command = Command::new(&program);
+        crate::sys::arg_line(&mut command, &line);
+        crate::sys::quiet(&mut command);
         command
-            .raw_arg(&args)
             .current_dir(&cwd)
-            .creation_flags(CREATE_NO_WINDOW)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -684,14 +744,7 @@ pub fn spawn_game(
 }
 
 pub fn stop_game(handle: &mut GameHandle) {
-    use std::os::windows::process::CommandExt;
-
-    let _ = Command::new("taskkill")
-        .raw_arg(format!("/F /T /PID {}", handle.pid()))
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+    crate::sys::kill_tree(handle.pid());
 
     let _ = handle.child.kill();
     let _ = handle.child.wait();
@@ -728,20 +781,19 @@ fn detect_build_commands(dir: &Path) -> Vec<String> {
 }
 
 fn is_present(dependency: &RunnerDependency, cancel: &AtomicBool) -> bool {
+    let _ = cancel;
     let check = dependency.check.trim();
     if let Some(command) = check.strip_prefix("command:") {
         let exe = command.trim();
         if exe.is_empty() {
             return true;
         }
-        return run_process(
-            "cmd.exe",
-            &format!("/c where {exe} >nul 2>nul"),
-            None,
-            &[],
-            &|_| {},
-            cancel,
-        ) == 0;
+        return crate::sys::has_program(exe);
+    }
+
+    if check.eq_ignore_ascii_case("vsbuildtools") && !crate::sys::IS_WINDOWS {
+        // Linux has no Visual Studio build tools; a GCC/Clang toolchain is the equivalent.
+        return crate::sys::has_program("cc") || crate::sys::has_program("gcc") || crate::sys::has_program("clang");
     }
 
     if check.eq_ignore_ascii_case("vsbuildtools") {
@@ -765,6 +817,24 @@ fn ensure_dependency(
     if is_present(dependency, cancel) {
         log_line(format!("[ok] {}", dependency.name));
         return true;
+    }
+
+    if !crate::sys::IS_WINDOWS {
+        // There is no winget here, and installing system packages needs the administrator, so the
+        // launcher gives the exact command instead of running it.
+        let tool = dependency
+            .check
+            .trim()
+            .strip_prefix("command:")
+            .unwrap_or(dependency.name.as_str())
+            .trim()
+            .to_string();
+        log_line(format!(
+            "[!!] {} is missing. Install it with: {}",
+            dependency.name,
+            crate::sys::package_hint(&tool)
+        ));
+        return false;
     }
 
     if dependency.winget_id.trim().is_empty() {
@@ -916,7 +986,7 @@ pub fn install_or_update(
 
     for command in commands {
         log_line(format!("> {command}"));
-        let code = run_process("cmd.exe", &format!("/c {command}"), Some(&dir), &[], log_line, cancel);
+        let code = run_shell_line(&command, Some(&dir), log_line, cancel);
         if code != 0 {
             if cancel.load(Ordering::SeqCst) {
                 return (false, None);

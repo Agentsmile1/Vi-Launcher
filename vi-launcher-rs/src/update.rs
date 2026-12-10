@@ -9,6 +9,7 @@ use crate::config::{self, log};
 use crate::net;
 
 pub const REPO_SLUG: &str = "Agentsmile1/Vi-Launcher";
+#[allow(dead_code)]
 pub const PRODUCT_NAME: &str = "Vi Launcher";
 
 pub type Version = (u32, u32, u32);
@@ -42,6 +43,7 @@ pub struct InstalledPackage {
 }
 
 /// What Add or Remove Programs says is installed for Vi Launcher.
+#[cfg(windows)]
 pub fn installed_package() -> InstalledPackage {
     use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY};
     use winreg::RegKey;
@@ -79,15 +81,31 @@ pub fn installed_package() -> InstalledPackage {
     InstalledPackage::default()
 }
 
+/// Linux has no uninstall registry: the running binary is the install, so report its version.
+#[cfg(not(windows))]
+pub fn installed_package() -> InstalledPackage {
+    InstalledPackage {
+        version: Some(current_version()),
+    }
+}
+
 /// The version to compare releases against: what Add or Remove Programs says, else this exe.
 pub fn installed_version() -> Version {
     installed_package().version.unwrap_or_else(current_version)
 }
 
 pub fn installed_version_text() -> String {
-    match installed_package().version {
-        Some(version) => version_text(version),
-        None => format!("{} (not installed)", version_text(current_version())),
+    #[cfg(windows)]
+    {
+        match installed_package().version {
+            Some(version) => version_text(version),
+            None => format!("{} (not installed)", version_text(current_version())),
+        }
+    }
+    // A Linux copy is installed by unpacking it, so there is nothing to look up: it is this build.
+    #[cfg(not(windows))]
+    {
+        version_text(current_version())
     }
 }
 
@@ -127,9 +145,17 @@ fn trusted_url(url: &str) -> bool {
         || lower.contains(".githubusercontent.com/")
 }
 
+/// A release file this platform can install: the Inno setup on Windows, the zip on Linux.
 fn is_installer(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
-    lower.ends_with(".exe") && lower.contains("vilauncher") && lower.contains("setup")
+    #[cfg(windows)]
+    {
+        lower.ends_with(".exe") && lower.contains("vilauncher") && lower.contains("setup")
+    }
+    #[cfg(not(windows))]
+    {
+        lower.ends_with(".zip") && lower.contains("vilauncher") && lower.contains("linux")
+    }
 }
 
 fn is_checksum_file(name: &str) -> bool {
@@ -141,12 +167,21 @@ fn is_checksum_file(name: &str) -> bool {
         || (lower.contains("checksum") && lower.ends_with(".txt"))
 }
 
-/// The Windows x64 installer: named builds win, 32-bit and ARM assets are skipped.
+/// The build for this platform: x64 wins, 32-bit and ARM assets are skipped, and so is a file for
+/// the other system.
 fn pick_installer(assets: &[(String, String, u64, Option<String>)]) -> Option<(String, String, u64, Option<String>)> {
     let mut best: Option<(i32, (String, String, u64, Option<String>))> = None;
 
     for asset in assets {
         let lower = asset.0.to_ascii_lowercase();
+        let other_system = if cfg!(windows) {
+            lower.contains("linux")
+        } else {
+            lower.contains("setup.exe") || lower.contains("windows")
+        };
+        if other_system {
+            continue;
+        }
         if ["arm64", "aarch64", "ia64"].iter().any(|word| lower.contains(word)) {
             continue;
         }
@@ -159,6 +194,12 @@ fn pick_installer(assets: &[(String, String, u64, Option<String>)]) -> Option<(S
         }
         if lower.contains("setup") || lower.contains("installer") {
             score += 10;
+        }
+        if lower.contains("linux") {
+            score += 10;
+        }
+        if lower.contains(".zip") {
+            score += 5;
         }
 
         if best.as_ref().map(|(best_score, _)| score > *best_score).unwrap_or(true) {
@@ -476,6 +517,7 @@ fn resolve_checksum(release: &LauncherRelease) -> (Option<String>, String) {
 }
 
 /// The file version a setup.exe reports, so an installer for a different build is refused.
+#[cfg(windows)]
 fn exe_version(path: &Path) -> Option<Version> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::{
@@ -542,15 +584,20 @@ pub fn verify_installer(path: &Path, release: &LauncherRelease) -> Result<Verifi
         );
     }
 
-    let reported = exe_version(path);
-    let reported_text = reported.map(version_text);
+    // A zip carries no version resource, so this check is Windows-only: the SHA-256 above is the
+    // guard there is on Linux.
+    #[cfg(windows)]
+    {
+        let reported = exe_version(path);
+        let reported_text = reported.map(version_text);
 
-    if reported != Some(release.version) {
-        return Err(format!(
-            "The installer reports version {} instead of {}.",
-            reported_text.clone().unwrap_or_else(|| "unknown".to_string()),
-            version_text(release.version)
-        ));
+        if reported != Some(release.version) {
+            return Err(format!(
+                "The installer reports version {} instead of {}.",
+                reported_text.unwrap_or_else(|| "unknown".to_string()),
+                version_text(release.version)
+            ));
+        }
     }
 
     Ok(VerifiedInstaller {
@@ -562,6 +609,7 @@ pub fn verify_installer(path: &Path, release: &LauncherRelease) -> Result<Verifi
 // --------------------------------------------------------------- installer
 
 /// True when a Vi Launcher setup is already running, so a second install cannot overlap.
+#[cfg(windows)]
 pub fn is_windows_installer_busy() -> bool {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
@@ -594,6 +642,12 @@ pub fn is_windows_installer_busy() -> bool {
     }
 }
 
+#[cfg(not(windows))]
+pub fn is_windows_installer_busy() -> bool {
+    false
+}
+
+#[cfg(windows)]
 pub fn is_elevated() -> bool {
     use std::ffi::c_void;
     use windows_sys::Win32::Foundation::CloseHandle;
@@ -624,6 +678,7 @@ pub fn is_elevated() -> bool {
 }
 
 /// Starts the setup.exe elevated and silent. Returns once it runs; the caller then exits.
+#[cfg(windows)]
 pub fn install(setup: &Path, _target: Version, verified: &VerifiedInstaller) -> Result<(), String> {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
 
@@ -668,6 +723,97 @@ pub fn install(setup: &Path, _target: Version, verified: &VerifiedInstaller) -> 
     }
 
     Ok(())
+}
+
+#[cfg(not(windows))]
+#[allow(dead_code)]
+pub fn is_elevated() -> bool {
+    unsafe { libc::geteuid() == 0 }
+}
+
+/// Unpacks the release zip beside the running binary, swaps it in, and starts the new build.
+///
+/// Linux lets a running program be replaced through rename, so the old file is kept as `.old` until
+/// the swap is complete. The new build is started and the caller exits, exactly like the Windows
+/// path hands over to the setup.
+#[cfg(not(windows))]
+pub fn install(archive: &Path, target: Version, verified: &VerifiedInstaller) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let checksum_now = sha256_file(archive)?;
+    if !checksum_now.eq_ignore_ascii_case(&verified.sha256) {
+        return Err("The downloaded update changed on disk, so it was not unpacked.".to_string());
+    }
+
+    let exe = std::env::current_exe()
+        .map_err(|err| format!("The running file could not be found: {err}"))?;
+    let folder = exe
+        .parent()
+        .ok_or_else(|| "The running file has no folder.".to_string())?
+        .to_path_buf();
+
+    let unpacked = folder.join(format!("ViLauncher-{}.new", version_text(target)));
+    let _ = fs::remove_file(&unpacked);
+
+    let file = fs::File::open(archive).map_err(|err| format!("Could not read the update: {err}"))?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|err| format!("The update is not a zip: {err}"))?;
+
+    // The archive holds the binary and its data folder; only one file is the program itself.
+    let mut found = false;
+    for index in 0..zip.len() {
+        let mut entry = zip.by_index(index).map_err(|err| err.to_string())?;
+        let name = entry.name().to_string();
+        if !entry.is_file() {
+            continue;
+        }
+        let file_name = name.rsplit('/').next().unwrap_or(&name).to_string();
+        let is_binary = file_name == "ViLauncher" || file_name == "vi-launcher";
+        let is_data = file_name == "runners.json";
+        if !is_binary && !is_data {
+            continue;
+        }
+
+        let destination = if is_binary {
+            unpacked.clone()
+        } else {
+            let data = folder.join("Data");
+            let _ = fs::create_dir_all(&data);
+            data.join(file_name)
+        };
+
+        let mut out = fs::File::create(&destination)
+            .map_err(|err| format!("Could not write {}: {err}", destination.display()))?;
+        std::io::copy(&mut entry, &mut out)
+            .map_err(|err| format!("Could not unpack {}: {err}", name))?;
+        found = true;
+    }
+
+    if !found {
+        return Err("The update zip does not contain the Vi Launcher program.".to_string());
+    }
+
+    let permissions = fs::Permissions::from_mode(0o755);
+    fs::set_permissions(&unpacked, permissions)
+        .map_err(|err| format!("Could not mark the new build as runnable: {err}"))?;
+
+    let backup = exe.with_extension("old");
+    let _ = fs::remove_file(&backup);
+    fs::rename(&exe, &backup).map_err(|err| format!("Could not move the old build aside: {err}"))?;
+    if let Err(err) = fs::rename(&unpacked, &exe) {
+        let _ = fs::rename(&backup, &exe);
+        return Err(format!("Could not put the new build in place: {err}"));
+    }
+
+    match std::process::Command::new(&exe).spawn() {
+        Ok(_) => {
+            log(&format!("[ok] Updated to Vi Launcher {}.", version_text(target)));
+            Ok(())
+        }
+        Err(err) => Err(format!(
+            "Vi Launcher {} is installed, but it could not restart: {err}",
+            version_text(target)
+        )),
+    }
 }
 
 #[cfg(test)]

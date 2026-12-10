@@ -8,9 +8,32 @@ use std::sync::Mutex;
 /// The version this build reports, taken from Cargo.toml so there is nothing to keep in sync.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Where the launcher keeps its config, log, sources and downloads.
+///
+/// Windows: `%LOCALAPPDATA%\ViLauncher`, the same folder 1.x and 2.x always used, so an
+/// existing install keeps its settings. Linux: `~/.local/share/vi-launcher` (or
+/// `$XDG_DATA_HOME/vi-launcher`).
 pub fn root() -> PathBuf {
-    let base = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".to_string());
-    PathBuf::from(base).join("ViLauncher")
+    #[cfg(windows)]
+    {
+        let base = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".to_string());
+        PathBuf::from(base).join("ViLauncher")
+    }
+    #[cfg(not(windows))]
+    {
+        let base = std::env::var("XDG_DATA_HOME")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                std::env::var("HOME")
+                    .ok()
+                    .filter(|value| !value.trim().is_empty())
+                    .map(|home| PathBuf::from(home).join(".local").join("share"))
+            })
+            .unwrap_or_else(|| PathBuf::from("."));
+        base.join("vi-launcher")
+    }
 }
 
 pub fn config_file() -> PathBuf {
@@ -33,9 +56,25 @@ pub fn sources_dir() -> PathBuf {
     root().join("sources")
 }
 
-/// `Data\runners.json` next to the executable, like the .NET build.
+/// The runner recipe file, looked for where an install puts it.
+///
+/// Windows keeps `Data\runners.json` next to the exe, like the .NET build. A Linux install
+/// puts it beside the binary or in `share/vi-launcher`. When none is found the app falls back to
+/// the copy embedded in the binary, so a fresh unzip still works.
 pub fn data_file() -> PathBuf {
-    exe_dir().join("Data").join("runners.json")
+    let exe = exe_dir();
+    let candidates = [
+        exe.join("Data").join("runners.json"),
+        exe.join("runners.json"),
+        exe.join("..").join("share").join("vi-launcher").join("runners.json"),
+        root().join("runners.json"),
+    ];
+
+    candidates
+        .iter()
+        .find(|path| path.is_file())
+        .cloned()
+        .unwrap_or_else(|| exe.join("Data").join("runners.json"))
 }
 
 pub fn exe_dir() -> PathBuf {
@@ -63,6 +102,9 @@ pub struct AppConfig {
     /// The Portwatch build key of the picked port, which survives a rename.
     pub picked_port_key: String,
     pub watch_ports: bool,
+    /// Show only the Portwatch builds that somebody has run on Linux. On by default on Linux,
+    /// where the other builds have no reports yet.
+    pub ports_linux_only: bool,
     pub auto_check_launcher: bool,
     pub watch_minutes: i32,
     pub seen_ports: Vec<String>,
@@ -84,6 +126,7 @@ impl Default for AppConfig {
             picked_port: String::new(),
             picked_port_key: String::new(),
             watch_ports: true,
+            ports_linux_only: !cfg!(windows),
             auto_check_launcher: true,
             watch_minutes: 5,
             seen_ports: Vec::new(),

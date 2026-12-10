@@ -1,5 +1,6 @@
-//! Vi Launcher — native Windows launcher for Xbox Series X|S compatibility runners.
-//! Rust/egui port of the .NET build: same data folder, same runner recipes, same MSI updater.
+//! Vi Launcher — native launcher for Xbox Series X|S compatibility runners.
+//! Rust/egui port of the .NET build: same runner recipes, same updater.
+//! Builds for Windows (setup.exe) and for Linux (wine, where the ports need it).
 
 #![windows_subsystem = "windows"]
 
@@ -8,8 +9,10 @@ mod config;
 mod model;
 mod net;
 mod runners;
+mod sys;
 mod update;
 
+#[cfg(windows)]
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 

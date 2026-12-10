@@ -1,7 +1,31 @@
 # Changelog
 
-All notable changes to Vi Launcher, newest first. Versions match the installer file name
-(`ViLauncher-<version>-setup.exe`). Windows 10/11 x64 only.
+All notable changes to Vi Launcher, newest first. Versions match the release file names
+(`ViLauncher-<version>-setup.exe` on Windows, `ViLauncher-<version>-linux-x86_64.zip` on Linux).
+
+## 2.2.0 — 2026-12-10
+
+### Added
+
+- **A Linux build.** The same launcher now compiles and runs on 64-bit Linux from one binary, with its own
+  release zip, `ViLauncher-<version>-linux-x86_64.zip`, built by the release workflow next to the Windows
+  setup. The release is one version, so both systems get the same update.
+- **Ports that work on Linux, kept apart.** The Portwatch feed already splits its reports by system. The
+  Ports page has a **Linux builds only** button that keeps just the builds somebody has run on Linux and
+  shows their Linux report count and frame rate instead of the mixed numbers. It is on by default on Linux.
+- **A port starts through Wine on Linux.** Every Portwatch build is a Windows program, so the launcher
+  starts it with `wine` and says so when Wine is missing instead of failing silently.
+- **The launcher updates itself on Linux.** The update check reads the Linux zip, verifies its SHA-256,
+  unpacks the new binary beside the old one, swaps it in and starts it again. The previous file is kept as
+  `ViLauncher.old` until the swap is done.
+
+### Changed
+
+- **Linux keeps its files where Linux expects them.** State, sources and downloads live in
+  `~/.local/share/vi-launcher/` (`$XDG_DATA_HOME/vi-launcher` when set). Windows still uses
+  `%LOCALAPPDATA%\ViLauncher`, so an existing install keeps its settings.
+- **Missing build tools report the package to install.** On Linux there is no `winget`, so a missing
+  `git`, `cmake`, Rust or compiler now logs the `apt`, `pacman`, `dnf` or `zypper` command to run instead.
 
 ## 2.1.0 — 2026-12-08
 

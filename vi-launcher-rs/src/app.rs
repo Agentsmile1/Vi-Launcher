@@ -16,7 +16,7 @@ use egui::{
 
 use crate::config::{self, AppConfig};
 use crate::model::{self, RunnerProfile};
-use crate::net::{self, PortsSnapshot};
+use crate::net::{self, PortBuild, PortsSnapshot};
 use crate::runners::{self, GameHandle};
 use crate::update::{self, LauncherRelease, UpdateProgress, Version};
 
@@ -79,8 +79,10 @@ fn apply_theme(ctx: &egui::Context) {
 }
 
 fn install_fonts(ctx: &egui::Context) {
-    fn read_font(file: &str) -> Option<Vec<u8>> {
-        std::fs::read(format!("C:\\Windows\\Fonts\\{file}")).ok()
+    /// Reads the first of these font files the system has: Segoe UI on Windows, DejaVu or
+    /// Liberation on Linux. egui's own font stays as the fallback.
+    fn read_font(files: &[&str]) -> Option<Vec<u8>> {
+        crate::sys::read_font(files)
     }
 
     let mut fonts = egui::FontDefinitions::default();
@@ -90,7 +92,7 @@ fn install_fonts(ctx: &egui::Context) {
         .cloned()
         .unwrap_or_default();
 
-    if let Some(bytes) = read_font("segoeui.ttf") {
+    if let Some(bytes) = read_font(&["segoeui.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf"]) {
         fonts
             .font_data
             .insert("segoe".to_string(), egui::FontData::from_owned(bytes).into());
@@ -100,12 +102,12 @@ fn install_fonts(ctx: &egui::Context) {
     }
 
     let mut bold_list = Vec::new();
-    if let Some(bytes) = read_font("segoeuib.ttf") {
+    if let Some(bytes) = read_font(&["segoeuib.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"]) {
         fonts
             .font_data
             .insert("segoeuib".to_string(), egui::FontData::from_owned(bytes).into());
         bold_list.push("segoeuib".to_string());
-    } else if let Some(bytes) = read_font("seguisb.ttf") {
+    } else if let Some(bytes) = read_font(&["seguisb.ttf", "DejaVuSans-Bold.ttf"]) {
         fonts
             .font_data
             .insert("seguisb".to_string(), egui::FontData::from_owned(bytes).into());
@@ -115,7 +117,7 @@ fn install_fonts(ctx: &egui::Context) {
     fonts.families.insert(family_bold(), bold_list);
 
     let mut display_list = Vec::new();
-    if let Some(bytes) = read_font("bahnschrift.ttf") {
+    if let Some(bytes) = read_font(&["bahnschrift.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"]) {
         fonts
             .font_data
             .insert("bahnschrift".to_string(), egui::FontData::from_owned(bytes).into());
@@ -125,6 +127,19 @@ fn install_fonts(ctx: &egui::Context) {
     fonts.families.insert(family_display(), display_list);
 
     ctx.set_fonts(fonts);
+}
+
+/// How an update is put in place, in the words of this system.
+fn update_install_words() -> &'static str {
+    #[cfg(windows)]
+    {
+        "Windows asks for administrator rights once. Vi Launcher reopens when the upgrade finishes."
+    }
+    #[cfg(not(windows))]
+    {
+        "The new build is unpacked beside the old one and started again. Your settings, runners and \
+         builds stay where they are."
+    }
 }
 
 // ------------------------------------------------------------------ painting
@@ -1359,7 +1374,11 @@ impl App {
     }
 
     fn open_target(target: &str) {
+        // A link or a folder, opened by the system's own handler.
+        #[cfg(windows)]
         let _ = std::process::Command::new("explorer.exe").arg(target).spawn();
+        #[cfg(not(windows))]
+        let _ = std::process::Command::new("xdg-open").arg(target).spawn();
     }
 
     fn save_and_close(&mut self, ctx: &egui::Context) {
@@ -1475,7 +1494,14 @@ impl App {
                             None => {
                                 self.update_release = None;
                                 self.update_stage = Stage::Idle;
-                                self.update_note = "No Vi Launcher release with a Windows x64 installer was found on GitHub.".to_string();
+                                self.update_note = format!(
+                                    "No Vi Launcher release with a {} build was found on GitHub.",
+                                    if crate::sys::IS_WINDOWS {
+                                        "Windows x64"
+                                    } else {
+                                        "Linux x64"
+                                    }
+                                );
                                 if manual {
                                     self.log_line(format!("[..] {}", self.update_note));
                                 }
@@ -1518,8 +1544,11 @@ impl App {
                 };
 
                 self.update_stage = Stage::Closing;
-                self.update_note = "Closing launcher... The setup is upgrading it in place."
-                    .to_string();
+                self.update_note = if crate::sys::IS_WINDOWS {
+                    "Closing launcher... The setup is upgrading it in place.".to_string()
+                } else {
+                    "Closing launcher... The new build is being unpacked and started.".to_string()
+                };
                 self.log_line(format!(
                     "[ok] Installer verified: SHA-256 {}… ({expected_from}).",
                     &sha256[..16.min(sha256.len())]
@@ -1863,10 +1892,11 @@ impl App {
                             title: "Update Vi Launcher".to_string(),
                             body: format!(
                                 "Update Vi Launcher to {}?\n\n\
-                                 The official installer is downloaded from GitHub and its SHA-256 checksum and package identity are verified. \
-                                 Vi Launcher then closes and the setup upgrades the installed version in place. Settings, runners and builds in your launcher data folder are kept.\n\n\
-                                 Windows asks for administrator rights once. Vi Launcher reopens when the upgrade finishes.",
-                                update::version_text(release.version)
+                                 The official build is downloaded from GitHub and its SHA-256 checksum is verified. \
+                                 Vi Launcher then closes and the new build takes the place of the old one. Settings, runners and builds in your launcher data folder are kept.\n\n\
+                                 {}",
+                                update::version_text(release.version),
+                                update_install_words()
                             ),
                             ok: "Update now".to_string(),
                             action: ConfirmAction::UpdateLauncher,
@@ -2772,6 +2802,7 @@ impl App {
     fn ports_page(&mut self, ui: &mut egui::Ui) {
         let mut refresh = false;
         let mut open_tracker = false;
+        let mut linux_toggle = false;
         let mut clicked: Option<(String, String)> = None;
         let mut open_repo: Option<String> = None;
         let mut dismiss = false;
@@ -2827,7 +2858,15 @@ impl App {
             let totals = match &self.ports {
                 Some(ports) => format!(
                     "{} builds · {} ranked · {} testers · {} reports",
-                    ports.builds.len(),
+                    if self.config.ports_linux_only {
+                        ports
+                            .builds
+                            .iter()
+                            .filter(|build| build.linux_reports > 0)
+                            .count()
+                    } else {
+                        ports.builds.len()
+                    },
                     ports.ranked,
                     ports.testers,
                     ports.reports
@@ -2844,6 +2883,21 @@ impl App {
                 }
                 if button(ui, "Refresh", Btn::Ghost, true, 0.0) {
                     refresh = true;
+                }
+                // The Linux board keeps only the builds somebody has run on Linux; the other
+                // builds have no reports there yet.
+                if button(
+                    ui,
+                    if self.config.ports_linux_only {
+                        "Linux builds only: ON"
+                    } else {
+                        "Linux builds only: OFF"
+                    },
+                    Btn::Ghost,
+                    true,
+                    0.0,
+                ) {
+                    linux_toggle = true;
                 }
                 let updated = self
                     .ports
@@ -2911,11 +2965,14 @@ impl App {
             .id_salt("ports-scroll")
             .auto_shrink([false, false])
             .show(&mut table, |ui| {
-                let builds = self
+                let builds: Vec<PortBuild> = self
                     .ports
                     .as_ref()
                     .map(|ports| ports.builds.clone())
-                    .unwrap_or_default();
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|build| !self.config.ports_linux_only || build.linux_reports > 0)
+                    .collect();
 
                 for build in &builds {
                     let picked = self.is_picked(&build.key, &build.name);
@@ -3000,16 +3057,22 @@ impl App {
                         MUTED,
                         FontFamily::Proportional,
                     );
+                    // On the Linux board the numbers are the Linux reports, not every report.
+                    let (testers, fps) = if self.config.ports_linux_only {
+                        (build.linux_reports, build.linux_fps)
+                    } else {
+                        (build.testers, build.fps)
+                    };
                     draw_text(
                         ui.painter(),
                         Pos2::new(cols[4], row.center().y - 7.0),
-                        &build.testers.to_string(),
+                        &testers.to_string(),
                         11.0,
                         MUTED,
                         FontFamily::Proportional,
                     );
-                    let fps_text = if build.fps > 0.0 {
-                        format!("{:.0}", build.fps)
+                    let fps_text = if fps > 0.0 {
+                        format!("{:.0}", fps)
                     } else {
                         "—".to_string()
                     };
@@ -3033,10 +3096,18 @@ impl App {
 
                 if builds.is_empty() {
                     ui.add_space(10.0);
+                    let empty = self.ports_error.clone().unwrap_or_else(|| {
+                        if self.config.ports_linux_only && self.ports.is_some() {
+                            "No build has a Linux report yet. Turn the filter off to see every build."
+                                .to_string()
+                        } else if self.ports.is_some() {
+                            "The feed is empty.".to_string()
+                        } else {
+                            "Loading the Portwatch VI feed…".to_string()
+                        }
+                    });
                     ui.label(RichText::new(
-                            self.ports_error
-                                .clone()
-                                .unwrap_or_else(|| "Loading the Portwatch VI feed…".to_string()),
+                            empty
                         )
                         .size(11.5)
                         .color(MUTED),
@@ -3052,6 +3123,10 @@ impl App {
         }
         if dismiss {
             self.new_ports.clear();
+        }
+        if linux_toggle {
+            self.config.ports_linux_only = !self.config.ports_linux_only;
+            self.config.save();
         }
         if let Some((key, name)) = clicked {
             self.pick_port(&key, &name);
@@ -3267,8 +3342,9 @@ impl App {
                                     self.confirm = Some(Confirm {
                                         title: "Update Vi Launcher".to_string(),
                                         body: format!(
-                                            "Update Vi Launcher to {}?\n\nThe official setup is downloaded from GitHub, its SHA-256 checksum and version are verified, and it upgrades the installed copy in place. Settings, runners and builds are kept.",
-                                            update::version_text(release.version)
+                                            "Update Vi Launcher to {}?\n\nThe official build is downloaded from GitHub, its SHA-256 checksum is verified, and it replaces the installed copy. Settings, runners and builds are kept.\n\n{}",
+                                            update::version_text(release.version),
+                                            update_install_words()
                                         ),
                                         ok: "Update now".to_string(),
                                         action: ConfirmAction::UpdateLauncher,

@@ -74,6 +74,10 @@ pub struct PortBuild {
     pub reports: i64,
     pub fps: f64,
     pub status: String,
+    /// Reports from people who ran this build on Linux. A port with none is untested there.
+    pub linux_reports: i64,
+    /// The average frame rate those Linux reports measured.
+    pub linux_fps: f64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -143,6 +147,14 @@ pub fn fetch_ports() -> Result<PortsSnapshot, String> {
                 fps = num_of(gta, "fps");
             }
 
+            // The feed splits the reports by OS: Linux is the field the Linux board filters on.
+            let mut linux_reports = 0;
+            let mut linux_fps = 0.0;
+            if let Some(linux) = entry.get("byOs").and_then(|os| os.get("Linux")) {
+                linux_reports = num_of(linux, "reports") as i64;
+                linux_fps = num_of(linux, "fps");
+            }
+
             builds.push(PortBuild {
                 key: key.clone(),
                 rank: 0,
@@ -155,6 +167,8 @@ pub fn fetch_ports() -> Result<PortsSnapshot, String> {
                 reports: num_of(entry, "reports") as i64,
                 fps,
                 status: str_of(entry, "status"),
+                linux_reports,
+                linux_fps,
             });
         }
     }
@@ -252,7 +266,21 @@ mod time {
         (if m <= 2 { y + 1 } else { y }, m, d)
     }
 
+    /// The local offset from UTC for "now".
+    #[cfg(unix)]
+    fn local_offset_seconds() -> i32 {
+        unsafe {
+            let now = libc::time(std::ptr::null_mut());
+            let mut local: libc::tm = std::mem::zeroed();
+            if libc::localtime_r(&now, &mut local).is_null() {
+                return 0;
+            }
+            local.tm_gmtoff as i32
+        }
+    }
+
     /// Windows' local offset for "now", via the Win32 time-zone API.
+    #[cfg(windows)]
     fn local_offset_seconds() -> i32 {
         #[repr(C)]
         struct SystemTime {

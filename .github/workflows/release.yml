@@ -73,3 +73,57 @@ jobs:
           files: |
             Vi Launcher/dist/ViLauncher-${{ steps.version.outputs.version }}-setup.exe
             Vi Launcher/dist/ViLauncher-${{ steps.version.outputs.version }}-setup.exe.sha256
+
+  linux:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vi-launcher-rs
+
+      # egui's window and OpenGL backends need these headers at build time.
+      - name: Install the GUI build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            libxkbcommon-dev libwayland-dev libgl1-mesa-dev libegl1-mesa-dev
+
+      - name: Run tests
+        working-directory: vi-launcher-rs
+        run: cargo test --release
+
+      - name: Build the Linux binary
+        working-directory: vi-launcher-rs
+        run: cargo build --release
+
+      # The update check looks for ViLauncher-<version>-linux-x86_64.zip and unpacks the program and
+      # its runner list from it, so the zip holds exactly those two files at its root.
+      - name: Pack the zip
+        working-directory: vi-launcher-rs
+        run: |
+          set -euo pipefail
+          version="${{ github.ref_name }}"
+          version="${version#v}"
+          mkdir -p dist/package
+          cp target/release/ViLauncher dist/package/
+          cp assets/runners.json dist/package/
+          chmod +x dist/package/ViLauncher
+          (cd dist/package && zip -q -r ../ViLauncher-${version}-linux-x86_64.zip .)
+          (cd dist && sha256sum ViLauncher-${version}-linux-x86_64.zip > ViLauncher-${version}-linux-x86_64.zip.sha256)
+
+      - name: Publish the Linux build to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Vi Launcher ${{ github.ref_name }}
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: |
+            vi-launcher-rs/dist/ViLauncher-${{ github.ref_name }}-linux-x86_64.zip
+            vi-launcher-rs/dist/ViLauncher-${{ github.ref_name }}-linux-x86_64.zip.sha256
