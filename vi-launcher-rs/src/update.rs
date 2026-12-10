@@ -147,13 +147,15 @@ fn trusted_url(url: &str) -> bool {
 
 /// A release file this platform can install: the Inno setup on Windows, the zip on Linux.
 fn is_installer(name: &str) -> bool {
+    is_installer_for(name, cfg!(windows))
+}
+
+/// The same choice, for a named system, so a test covers both systems on either one.
+fn is_installer_for(name: &str, windows: bool) -> bool {
     let lower = name.to_ascii_lowercase();
-    #[cfg(windows)]
-    {
+    if windows {
         lower.ends_with(".exe") && lower.contains("vilauncher") && lower.contains("setup")
-    }
-    #[cfg(not(windows))]
-    {
+    } else {
         lower.ends_with(".zip") && lower.contains("vilauncher") && lower.contains("linux")
     }
 }
@@ -170,11 +172,19 @@ fn is_checksum_file(name: &str) -> bool {
 /// The build for this platform: x64 wins, 32-bit and ARM assets are skipped, and so is a file for
 /// the other system.
 fn pick_installer(assets: &[(String, String, u64, Option<String>)]) -> Option<(String, String, u64, Option<String>)> {
+    pick_installer_for(assets, cfg!(windows))
+}
+
+/// The same choice, for a named system, so a test covers both systems on either one.
+fn pick_installer_for(
+    assets: &[(String, String, u64, Option<String>)],
+    windows: bool,
+) -> Option<(String, String, u64, Option<String>)> {
     let mut best: Option<(i32, (String, String, u64, Option<String>))> = None;
 
     for asset in assets {
         let lower = asset.0.to_ascii_lowercase();
-        let other_system = if cfg!(windows) {
+        let other_system = if windows {
             lower.contains("linux")
         } else {
             lower.contains("setup.exe") || lower.contains("windows")
@@ -859,11 +869,40 @@ mod tests {
 
     #[test]
     fn only_setup_executables_count_as_installers() {
-        assert!(is_installer("ViLauncher-2.0.6-setup.exe"));
-        assert!(is_installer("vilauncher-2.0.6-SETUP.EXE"));
-        assert!(!is_installer("ViLauncher.exe"));
-        assert!(!is_installer("ViLauncher-2.0.6-setup.msi"));
-        assert!(!is_installer("other-2.0.6-setup.exe"));
+        assert!(is_installer_for("ViLauncher-2.0.6-setup.exe", true));
+        assert!(is_installer_for("vilauncher-2.0.6-SETUP.EXE", true));
+        assert!(!is_installer_for("ViLauncher.exe", true));
+        assert!(!is_installer_for("ViLauncher-2.0.6-setup.msi", true));
+        assert!(!is_installer_for("other-2.0.6-setup.exe", true));
+    }
+
+    #[test]
+    fn only_linux_zips_count_as_installers_on_linux() {
+        assert!(is_installer_for(
+            "ViLauncher-2.2.0-linux-x86_64.zip",
+            false
+        ));
+        assert!(is_installer_for("vilauncher-2.2.0-LINUX-x86_64.ZIP", false));
+        assert!(!is_installer_for("ViLauncher-2.2.0-setup.exe", false));
+        assert!(!is_installer_for(
+            "ViLauncher-2.2.0-linux-x86_64.zip.sha256",
+            false
+        ));
+        assert!(!is_installer_for("ViLauncher-2.2.0-windows-x86_64.zip", false));
+    }
+
+    #[test]
+    fn each_system_accepts_its_own_release_file() {
+        assert_eq!(
+            is_installer("ViLauncher-2.2.0-setup.exe"),
+            cfg!(windows),
+            "the setup is a Windows install and nothing else"
+        );
+        assert_eq!(
+            is_installer("ViLauncher-2.2.0-linux-x86_64.zip"),
+            !cfg!(windows),
+            "the zip is a Linux install and nothing else"
+        );
     }
 
     #[test]
@@ -887,7 +926,30 @@ mod tests {
             ("ViLauncher-2.0.6-x86-setup.exe".to_string(), "u2".to_string(), 2, None),
             ("ViLauncher-2.0.6-x64-setup.exe".to_string(), "u3".to_string(), 3, None),
         ];
-        assert_eq!(pick_installer(&assets).unwrap().0, "ViLauncher-2.0.6-x64-setup.exe");
+        assert_eq!(pick_installer_for(&assets, true).unwrap().0, "ViLauncher-2.0.6-x64-setup.exe");
+    }
+
+    #[test]
+    fn the_x86_64_linux_zip_wins_over_other_assets() {
+        let assets = vec![
+            ("ViLauncher-2.2.0-setup.exe".to_string(), "u1".to_string(), 1, None),
+            (
+                "ViLauncher-2.2.0-linux-aarch64.zip".to_string(),
+                "u2".to_string(),
+                2,
+                None,
+            ),
+            (
+                "ViLauncher-2.2.0-linux-x86_64.zip".to_string(),
+                "u3".to_string(),
+                3,
+                None,
+            ),
+        ];
+        assert_eq!(
+            pick_installer_for(&assets, false).unwrap().0,
+            "ViLauncher-2.2.0-linux-x86_64.zip"
+        );
     }
 
     #[test]
@@ -898,8 +960,15 @@ mod tests {
             1,
             None,
         )];
-        assert!(pick_installer(&assets).is_none());
-        assert!(pick_installer(&[]).is_none());
+        assert!(pick_installer_for(&assets, true).is_none());
+        assert!(pick_installer_for(&[], true).is_none());
+        let assets = vec![(
+            "ViLauncher-2.2.0-linux-aarch64.zip".to_string(),
+            "u1".to_string(),
+            1,
+            None,
+        )];
+        assert!(pick_installer_for(&assets, false).is_none());
     }
 
     #[test]
@@ -908,7 +977,7 @@ mod tests {
             ("ViLauncher.exe".to_string(), "u1".to_string(), 1, None),
             ("ViLauncher-2.0.6-setup.exe".to_string(), "u2".to_string(), 2, None),
         ];
-        assert_eq!(pick_installer(&assets).unwrap().0, "ViLauncher-2.0.6-setup.exe");
+        assert_eq!(pick_installer_for(&assets, true).unwrap().0, "ViLauncher-2.0.6-setup.exe");
     }
 
     #[test]
