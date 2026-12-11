@@ -1704,12 +1704,10 @@ impl App {
             });
         });
 
+        // The rail stays short: the first three projects, then every Portwatch port. The runners
+        // further down the list are still on the Runners page and in Data\runners.json.
+        const RAIL_PROJECTS: usize = 3;
         ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            ui.add_space(22.0);
-            section(ui, "All projects");
-        });
-        ui.add_space(2.0);
 
         let list_height = (ui.available_height() - 236.0).max(90.0);
         let query = self.search.trim().to_string();
@@ -1722,11 +1720,20 @@ impl App {
             .show(ui, |ui| {
                 ui.add_space(4.0);
                 let mut ports_header = true;
+                let mut projects = 0usize;
                 let tracker_count = self.runners.iter().filter(|runner| runner.auto_build).count();
 
                 for runner in &self.runners {
                     if !query.is_empty() && !self.runner_matches(runner, &query) {
                         continue;
+                    }
+
+                    // A search still looks through every runner; the plain rail shows three cards.
+                    if query.is_empty() && !runner.auto_build {
+                        if projects >= RAIL_PROJECTS {
+                            continue;
+                        }
+                        projects += 1;
                     }
 
                     if runner.auto_build && ports_header {

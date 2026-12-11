@@ -35,12 +35,6 @@ try {
         throw "Version $Version does not match vi-launcher-rs\Cargo.toml ($cargoVersion)."
     }
 
-    [xml]$csproj = Get-Content -LiteralPath (Join-Path $project 'ViLauncher.csproj')
-    $csprojVersion = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
-    if ($csprojVersion -ne $Version) {
-        Write-Warning "ViLauncher.csproj says $csprojVersion but Cargo.toml says $Version; the release uses $Version."
-    }
-
     if ($Version -notmatch '^\d+\.\d+\.\d+$') {
         throw "Version must be major.minor.build (got '$Version')."
     }

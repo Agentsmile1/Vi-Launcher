@@ -4,7 +4,7 @@ We have aren't associated with rockstar games!!!
 A Windows and Linux launcher for Xbox Series X|S GDK compatibility-layer runners, written in **Rust** with an egui UI
 (no .NET runtime, no WebView). It checks dependencies, clones a runner's source, builds it, and launches it
 with your game — and it lists every public Portwatch VI build so any port can be tried from one window.
-The 1.x C#/WPF app it replaced is kept in `Vi Launcher/` for reference.
+The 1.x C#/WPF app is gone; this repository holds the Rust launcher and the files that build its setup.
 
 !\[app icon](Vi%Launcher/Assets/app.png)
 
@@ -13,8 +13,8 @@ The 1.x C#/WPF app it replaced is kept in `Vi Launcher/` for reference.
 |Path|What it is|
 |-|-|
 |`vi-launcher-rs/`|The app: Rust/egui sources, `assets/` art, and the embedded `runners.json` fallback|
-|`Vi%20Launcher/`|The 1.x C#/WPF app (kept for reference), `Data/runners.json`, and the setup.exe installer script|
-|`Vi%20Launcher/README.md`|Full documentation — every page, the runner JSON format, build and installer steps|
+|`Vi%20Launcher/`|The setup build: `installer/`, `Data/runners.json` and the app icon|
+|`Vi%20Launcher/installer/Publish-Release.ps1`|Builds the Rust exe and the setup, writes the SHA-256 and publishes the release|
 |`Vi%20Launcher/installer/ViLauncher.iss`|Inno Setup script that builds `ViLauncher-<version>-setup.exe` (per-machine install into `C:\\Program Files\\Vi Launcher`)|
 |`.gitignore`|Build output (`bin/`, `obj/`, `publish/`, `dist/`) and built `.exe`/installer binaries|
 
@@ -32,7 +32,6 @@ Built executables and installers are **not** stored in Git history — attach th
 sudo apt install pkg-config libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
   libxkbcommon-dev libwayland-dev libgl1-mesa-dev libegl1-mesa-dev
 ```
-* [.NET 8 SDK](https://dotnet.microsoft.com/download) only for the legacy C# app
 * `winget` for the automatic build-tool installs (Git, Visual Studio C++ Build Tools, Rust, CMake — several
 GB, installed on first use only when a runner needs them)
 
@@ -99,6 +98,29 @@ settings and runner builds.
 
 State and cloned sources live in `%LOCALAPPDATA%\\ViLauncher\\` on Windows and
 `~/.local/share/vi-launcher/` on Linux.
+
+## Runner list
+
+`Data\runners.json` (next to the launcher; the setup installs it) is a plain list. Each entry:
+
+```json
+{
+  "id": "myrunner",
+  "name": "My Runner",
+  "gitUrl": "https://github.com/owner/repo.git",
+  "releaseUrl": "https://github.com/other/repo.git",
+  "buildCommands": ["cargo build --release"],
+  "exe": "target\\release\\myrunner.exe",
+  "launchArgs": "run \"{gameExe}\" --execute",
+  "consoleArgs": { "x": "--console series-x", "s": "--console series-s" },
+  "notes": "Shown in the runner details."
+}
+```
+
+* `releaseUrl` takes the prebuilt download from another repository, for a fork with no releases of its own. Leave it out to use `gitUrl`.
+* `{gameExe}` and `{gameFolder}` in `launchArgs` are replaced at launch.
+* Install tries the newest GitHub release first (a Windows `.zip` or `.exe`), then builds from source.
+* The sidebar shows the first three projects and every Portwatch port. Search still finds every runner.
 
 ## Notes
 

@@ -3,6 +3,21 @@
 All notable changes to Vi Launcher, newest first. Versions match the release file names
 (`ViLauncher-<version>-setup.exe` on Windows, `ViLauncher-<version>-linux-x86_64.zip` on Linux).
 
+## 2.3.2 — 2026-12-11
+
+### Changed
+
+- **The sidebar is short.** The "All projects" heading is gone. The rail shows the first three projects
+  (Darner, VODKA, ReVIctory) and then every Portwatch port. A search still looks through every runner.
+- **The old C# app is gone.** The 1.x .NET sources are removed, so the repository holds one launcher. The
+  setup build files stay in `Vi Launcher/` (`installer/`, `Data/runners.json`, the app icon), where the
+  release workflow uses them.
+
+### Fixed
+
+- **No dead-code warning in the build.** The Portwatch feed's unused report count and status fields are
+  removed.
+
 ## 2.3.1 — 2026-12-11
 
 ### Fixed

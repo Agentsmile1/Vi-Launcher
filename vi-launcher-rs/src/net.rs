@@ -71,9 +71,7 @@ pub struct PortBuild {
     pub scored: bool,
     pub reached: String,
     pub testers: i64,
-    pub reports: i64,
     pub fps: f64,
-    pub status: String,
     /// Reports from people who ran this build on Linux. A port with none is untested there.
     pub linux_reports: i64,
     /// The average frame rate those Linux reports measured.
@@ -164,9 +162,7 @@ pub fn fetch_ports() -> Result<PortsSnapshot, String> {
                 scored: score > 0.0,
                 reached,
                 testers: num_of(entry, "testers") as i64,
-                reports: num_of(entry, "reports") as i64,
                 fps,
-                status: str_of(entry, "status"),
                 linux_reports,
                 linux_fps,
             });
