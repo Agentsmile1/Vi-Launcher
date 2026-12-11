@@ -29,6 +29,29 @@
     }
   },
   {
+    "id": "vodka",
+    "name": "VODKA",
+    "gitUrl": "https://github.com/Viztay/vodka-Copia.git",
+    "releaseUrl": "https://github.com/skuza-oss/vodka.git",
+    "dependencies": [
+      { "name": "Git", "wingetId": "Git.Git", "check": "command:git" },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      { "name": "Rust (rustup)", "wingetId": "Rustlang.Rustup", "check": "command:cargo" }
+    ],
+    "buildCommands": ["cargo build --release --workspace"],
+    "exe": "vodka.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "VODKA (by skuza) is a fast Windows x64 fork of larp. Install takes vodka-win64.zip from the skuza-oss/vodka releases, so nothing is compiled. It needs an NVIDIA RTX card and your own game copy; run scripts\\get-runtimes.ps1 in its folder for the Direct3D 12 runtime and DLSS.",
+    "consoleArgs": { "x": "--console series-x", "s": "--console series-s" },
+    "autoUpdate": true,
+    "recommended": {}
+  },
+  {
     "id": "revictory",
     "name": "ReVIctory",
     "gitUrl": "https://github.com/ReTerryDavis/ReVIctory.git",

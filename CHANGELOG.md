@@ -3,6 +3,26 @@
 All notable changes to Vi Launcher, newest first. Versions match the release file names
 (`ViLauncher-<version>-setup.exe` on Windows, `ViLauncher-<version>-linux-x86_64.zip` on Linux).
 
+## 2.3.0 — 2026-12-11
+
+### Added
+
+- **VODKA in the runner list.** The Runners page has a VODKA card for `Viztay/vodka-Copia`, the fast
+  Windows x64 fork of larp by skuza. **Install** takes the prebuilt `vodka-win64.zip` from the
+  `skuza-oss/vodka` releases, so nothing is compiled, and **Play** starts it as
+  `vodka.exe run "<your game exe>" --execute` plus the Series X or Series S switch. It needs an NVIDIA
+  RTX card and your own copy of the game.
+- **A runner can take its download from another repository.** The new `releaseUrl` field in
+  `Data\runners.json` names the repository whose GitHub releases hold the prebuilt file, which a fork
+  with no releases of its own needs. The Install and update checks read it; the source fallback still
+  clones `gitUrl`.
+
+### Fixed
+
+- **A release with two programs starts the runner, not its GUI.** The VODKA zip holds `vodka.exe` and
+  `vodka-launcher.exe`. A release install now starts the executable the card names, instead of the
+  newest one it finds.
+
 ## 2.2.0 — 2026-12-10
 
 ### Added

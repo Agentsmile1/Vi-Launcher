@@ -43,6 +43,9 @@ pub struct RunnerProfile {
     pub name: String,
     #[serde(alias = "GitUrl")]
     pub git_url: String,
+    /// The repository whose GitHub releases hold the prebuilt download, when that is not the
+    /// source repository (a fork keeps no releases of its own). Empty means `git_url`.
+    pub release_url: String,
     pub dependencies: Vec<RunnerDependency>,
     #[serde(alias = "BuildCommands")]
     pub build_commands: Vec<String>,

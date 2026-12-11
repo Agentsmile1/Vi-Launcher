@@ -163,6 +163,7 @@ checks on or off; **Refresh** always forces an immediate check.
 ```
 
 - `check` is either `command:<exe>` (looked up with `where`) or `vsbuildtools` (vswhere).
+- `releaseUrl` takes the prebuilt download from another repository, for a fork that keeps no releases of its own. Leave it out to use `gitUrl`.
 - `{gameExe}` and `{gameFolder}` in `launchArgs` are replaced at launch.
 - `consoleArgs` and `recommended` are optional; add them only from the runner's own documentation.
 - Sources are cloned (the whole repository) to `%LOCALAPPDATA%\ViLauncher\sources\<id>` and built there with `cmd.exe`. A release install is unpacked into the same folder and its tag is kept in `.vi-release`.

@@ -539,6 +539,16 @@ fn copy_dir(source: &Path, target: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// The repository whose releases hold the prebuilt download: `releaseUrl` when set, else the
+/// source repository.
+pub fn release_url(profile: &crate::model::RunnerProfile) -> &str {
+    if profile.release_url.trim().is_empty() {
+        profile.git_url.trim()
+    } else {
+        profile.release_url.trim()
+    }
+}
+
 /// Downloads and unpacks the newest usable release. Returns its tag, or None to build from source.
 pub fn install_runner_release(
     profile: &crate::model::RunnerProfile,
@@ -548,7 +558,7 @@ pub fn install_runner_release(
 ) -> Option<String> {
     log_line("=== Source: GitHub releases ===".to_string());
 
-    let release = latest_runner_release(&profile.git_url);
+    let release = latest_runner_release(release_url(profile));
     let installed_tag = runners::read_release_tag(target_dir);
     let installed_ok = !installed_tag.is_empty() && !runners::read_release_exe(target_dir).is_empty();
 
@@ -639,7 +649,10 @@ pub fn install_runner_release(
             fs::copy(&download_path, staging.join(safe_file_name(&asset.name))).ok()?;
         }
 
-        let staged_exe = runners::find_exe_in(&staging)?;
+        // The profile's own exe name wins, so a release that also ships a GUI launcher still starts
+        // the runner itself.
+        let staged_exe = runners::find_named_exe(&staging, &profile.exe)
+            .or_else(|| runners::find_exe_in(&staging))?;
         let relative = std::path::Path::new(&staged_exe)
             .strip_prefix(&staging)
             .ok()?

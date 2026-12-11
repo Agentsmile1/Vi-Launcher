@@ -338,6 +338,36 @@ pub fn find_exe_in(dir: &Path) -> Option<String> {
     find_built_exe(dir)
 }
 
+/// The file with this exact name anywhere under `dir`, shallowest first.
+///
+/// A release can ship more than one executable (VODKA puts a GUI launcher beside `vodka.exe`), so
+/// the profile's own `exe` name is used before the newest-files heuristic.
+pub fn find_named_exe(dir: &Path, name: &str) -> Option<String> {
+    let name = name
+        .split(['/', '\\'])
+        .filter(|part| !part.trim().is_empty())
+        .next_back()
+        .unwrap_or("")
+        .trim();
+    if name.is_empty() || !dir.is_dir() {
+        return None;
+    }
+
+    let mut matches: Vec<PathBuf> = walk_files(dir)
+        .ok()?
+        .into_iter()
+        .filter(|path| {
+            path.file_name()
+                .is_some_and(|file| file.to_string_lossy().eq_ignore_ascii_case(name))
+        })
+        .collect();
+
+    matches.sort_by_key(|path| path.components().count());
+    matches
+        .first()
+        .map(|path| path.to_string_lossy().to_string())
+}
+
 // ------------------------------------------------------------ launching
 
 pub struct PackageLaunch {
@@ -1048,7 +1078,7 @@ pub fn check_for_update(profile: &RunnerProfile) -> (String, bool) {
             return ("Install the runner first.".to_string(), false);
         }
 
-        let release = net::latest_runner_release(&profile.git_url);
+        let release = net::latest_runner_release(net::release_url(profile));
         return match release {
             None => ("No GitHub releases found.".to_string(), false),
             Some(release) if release.tag.eq_ignore_ascii_case(&installed) => {
@@ -1105,6 +1135,27 @@ pub fn check_for_update(profile: &RunnerProfile) -> (String, bool) {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_release_starts_the_exe_its_profile_names() {
+        let dir = std::env::temp_dir().join(format!("vi-named-exe-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("nested")).expect("temp dir");
+
+        // A GUI launcher beside the runner: the newest-file search would take either one.
+        std::fs::write(dir.join("vodka-launcher.exe"), b"stub").expect("stub exe");
+        std::fs::write(dir.join("nested").join("vodka.exe"), b"stub").expect("stub exe");
+
+        let found = find_named_exe(&dir, "vodka.exe").expect("the named exe is found");
+        assert!(
+            Path::new(&found).ends_with("nested".to_string() + std::path::MAIN_SEPARATOR_STR + "vodka.exe"),
+            "found {found}"
+        );
+        assert_eq!(find_named_exe(&dir, "missing.exe"), None);
+        assert_eq!(find_named_exe(&dir, ""), None);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_source_build_is_found_by_its_profile_exe_name() {
