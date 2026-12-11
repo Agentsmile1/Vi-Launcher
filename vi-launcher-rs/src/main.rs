@@ -58,6 +58,53 @@ fn initial_size() -> [f32; 2] {
     }
 }
 
+/// Windows 11 rounds the corners of its own windows, but not of a window that draws its own title
+/// bar. Vi Launcher is borderless, so Windows leaves its corners square. Ask the desktop window
+/// manager for the same round the system uses. Windows 10 and Linux do nothing here.
+///
+/// Returns whether the window was found and the setting was accepted, so the caller can stop
+/// looking. The call is harmless when the system has no rounded corners.
+#[cfg(windows)]
+fn round_window_corners() -> bool {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowThreadProcessId};
+
+    // From dwmapi.h: DWMWA_WINDOW_CORNER_PREFERENCE is 33, DWMWCP_ROUND is 2.
+    const CORNER_PREFERENCE: u32 = 33;
+    const ROUND: u32 = 2;
+
+    let title: Vec<u16> = "Vi Launcher\0".encode_utf16().collect();
+    unsafe {
+        let hwnd: HWND = FindWindowW(std::ptr::null(), title.as_ptr());
+        if hwnd.is_null() {
+            return false;
+        }
+
+        // Another program may own a window with the same title; only touch our own.
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid != GetCurrentProcessId() {
+            return false;
+        }
+
+        let preference = ROUND;
+        let result = DwmSetWindowAttribute(
+            hwnd,
+            CORNER_PREFERENCE,
+            &preference as *const u32 as *const _,
+            std::mem::size_of::<u32>() as u32,
+        );
+        result == 0
+    }
+}
+
+#[cfg(not(windows))]
+fn round_window_corners() -> bool {
+    false
+}
+
 /// The visible window called "Vi Launcher", whichever process owns it.
 #[cfg(windows)]
 fn running_window() -> windows_sys::Win32::Foundation::HWND {
@@ -160,6 +207,18 @@ fn main() -> eframe::Result<()> {
         viewport,
         ..Default::default()
     };
+
+    // eframe makes the window just after this, so the corners are rounded in the background as
+    // soon as the window can be found.
+    #[cfg(windows)]
+    std::thread::spawn(|| {
+        for _ in 0..100 {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            if round_window_corners() {
+                break;
+            }
+        }
+    });
 
     eframe::run_native(
         "Vi Launcher",

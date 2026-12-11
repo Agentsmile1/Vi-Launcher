@@ -3,6 +3,15 @@
 All notable changes to Vi Launcher, newest first. Versions match the release file names
 (`ViLauncher-<version>-setup.exe` on Windows, `ViLauncher-<version>-linux-x86_64.zip` on Linux).
 
+## 2.3.1 — 2026-12-11
+
+### Fixed
+
+- **The window corners are rounded on Windows 11.** The launcher draws its own title bar, so Windows
+  took it for a custom window and left the corners square. It now asks the desktop window manager for
+  the same 8-pixel round the system uses. A maximized window keeps square corners, as in Windows 11.
+  Windows 10 and Linux show no change.
+
 ## 2.3.0 — 2026-12-11
 
 ### Added
