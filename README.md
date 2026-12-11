@@ -83,9 +83,8 @@ setup is unsigned, so SmartScreen may warn on other PCs.
 
 * **Home** — selected runner, build status, Play (installs the runner first if needed), and your picked port.
 * **Runners** — install/update (GitHub release → winget → full clone/pull → build), check for upstream changes, launch, stop,
-plus one entry per Portwatch build with automatic `cargo`/`cmake` build detection. **Darner** (formerly
-VIctory-NVIDIA) is the first card and the recommended build. Nothing is downloaded until you ask: press
-**Install** (or **Check for updates** to see whether a newer release exists) on the card.
+plus one entry per Portwatch build with automatic `cargo`/`cmake` build detection. Nothing is downloaded
+until you ask: press **Install** (or **Check for updates** to see whether a newer release exists) on the card.
 * **PortsWatching** — the full Portwatch VI community feed (score, milestone, testers, frame rate),
 refreshed every 5 minutes with new-build badges. Read-only: it never downloads or launches a build. The
 **Linux builds only** filter keeps just the builds somebody has run on Linux (with their Linux report count
@@ -120,7 +119,7 @@ State and cloned sources live in `%LOCALAPPDATA%\\ViLauncher\\` on Windows and
 * `releaseUrl` takes the prebuilt download from another repository, for a fork with no releases of its own. Leave it out to use `gitUrl`.
 * `{gameExe}` and `{gameFolder}` in `launchArgs` are replaced at launch.
 * Install tries the newest GitHub release first (a Windows `.zip` or `.exe`), then builds from source.
-* The sidebar shows the first three projects and every Portwatch port. Search still finds every runner.
+* The sidebar shows only the Portwatch ports. Search still finds every runner.
 
 ## Notes
 

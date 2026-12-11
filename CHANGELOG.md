@@ -3,6 +3,14 @@
 All notable changes to Vi Launcher, newest first. Versions match the release file names
 (`ViLauncher-<version>-setup.exe` on Windows, `ViLauncher-<version>-linux-x86_64.zip` on Linux).
 
+## 2.3.3 — 2026-12-11
+
+### Changed
+
+- **Only Portwatch ports in the sidebar.** The project cards are gone: Darner, VODKA, ReVIctory, Victory -
+  SandBar, XCL and Custom Runner. `Data\runners.json` is an empty list now, so the rail lists the
+  Portwatch builds and nothing else. Search and the Runners page still work on the ports.
+
 ## 2.3.2 — 2026-12-11
 
 ### Changed

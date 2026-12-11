@@ -1159,11 +1159,12 @@ mod tests {
 
     #[test]
     fn a_source_build_is_found_by_its_profile_exe_name() {
-        let mut profile: RunnerProfile =
-            serde_json::from_str::<Vec<RunnerProfile>>(include_str!("../assets/runners.json"))
-                .expect("runners.json parses")
-                .remove(0);
-        profile.exe = "darner.exe".to_string();
+        let profile = RunnerProfile {
+            id: "darner".to_string(),
+            name: "Darner".to_string(),
+            exe: "darner.exe".to_string(),
+            ..Default::default()
+        };
 
         let dir = std::env::temp_dir().join(format!("vi-built-exe-{}", std::process::id()));
         let release = dir.join("target").join("release");
