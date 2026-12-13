@@ -3,6 +3,17 @@
 All notable changes to Vi Launcher, newest first. Versions match the release file names
 (`ViLauncher-<version>-setup.exe` on Windows, `ViLauncher-<version>-linux-x86_64.zip` on Linux).
 
+## 2.3.5 — 2026-12-13
+
+### Fixed
+
+- **The Steam card finds Steam on a PC with no shortcut yet.** Steam keeps its shortcut list in
+  `userdata\<account>\config\shortcuts.vdf`, and a new account has no such file. The card looked only for
+  that file, so it said "Steam was not found on this PC." It now finds the account used last and creates
+  the file when it is missing. If Steam has no account folder at all, the message says that.
+- **The success note names the next step.** When Steam is on, the note says to close Steam and start it
+  again to see the shortcut.
+
 ## 2.3.4 — 2026-12-13
 
 ### Added

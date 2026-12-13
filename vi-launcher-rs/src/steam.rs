@@ -234,22 +234,43 @@ fn steam_dir() -> Option<PathBuf> {
 }
 
 /// The `shortcuts.vdf` of the account used last, which is the one Steam is showing.
-fn shortcuts_file() -> Option<PathBuf> {
-    let userdata = steam_dir()?.join("userdata");
+///
+/// The file itself may not be there yet: Steam makes it when the first shortcut is added. The
+/// account folder is enough to know where it belongs.
+fn newest_shortcuts(userdata: &Path) -> Option<PathBuf> {
     let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
 
     for entry in std::fs::read_dir(userdata).ok()?.flatten() {
-        let file = entry.path().join("config").join("shortcuts.vdf");
-        let modified = match std::fs::metadata(&file).and_then(|meta| meta.modified()) {
-            Ok(time) => time,
-            Err(_) => continue,
+        let account = entry.path();
+        // "0" is Steam's anonymous folder, not a signed-in account.
+        if !account.is_dir() || entry.file_name() == "0" {
+            continue;
+        }
+
+        let config = account.join("config");
+        if !config.is_dir() {
+            continue;
+        }
+
+        // Steam writes localconfig.vdf while the account is in use, so it dates the account.
+        let stamp = std::fs::metadata(config.join("localconfig.vdf"))
+            .or_else(|_| std::fs::metadata(&config))
+            .and_then(|meta| meta.modified())
+            .ok();
+        let Some(stamp) = stamp else {
+            continue;
         };
-        if best.as_ref().map_or(true, |(newest, _)| modified > *newest) {
-            best = Some((modified, file));
+
+        if best.as_ref().map_or(true, |(newest, _)| stamp > *newest) {
+            best = Some((stamp, config.join("shortcuts.vdf")));
         }
     }
 
     best.map(|(_, file)| file)
+}
+
+fn shortcuts_file() -> Option<PathBuf> {
+    newest_shortcuts(&steam_dir()?.join("userdata"))
 }
 
 /// Changes the name of the shortcut that the launcher already made, and nothing else.
@@ -329,7 +350,7 @@ pub fn is_running() -> bool {
 
 /// Renames the shortcut the launcher made, when it is there. Gives back the file it changed.
 pub fn rename(name: &str, exe: &Path) -> Result<Option<PathBuf>, String> {
-    let Some(file) = shortcuts_file() else {
+    let Some(file) = shortcuts_file().filter(|file| file.is_file()) else {
         return Ok(None);
     };
     let exe_text = exe.to_string_lossy().to_string();
@@ -345,7 +366,16 @@ pub fn rename(name: &str, exe: &Path) -> Result<Option<PathBuf>, String> {
 
 /// Adds Vi Launcher to Steam under this name. Gives back the file that was changed.
 pub fn add(name: &str, exe: &Path) -> Result<PathBuf, String> {
-    let file = shortcuts_file().ok_or_else(|| "Steam was not found on this PC.".to_string())?;
+    let file = shortcuts_file().ok_or_else(|| {
+        if steam_dir().is_some() {
+            "Steam has no account folder yet. Start Steam and sign in once.".to_string()
+        } else {
+            "Steam was not found on this PC.".to_string()
+        }
+    })?;
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
     let exe_text = exe.to_string_lossy().to_string();
     let start_dir = exe
         .parent()
@@ -446,6 +476,26 @@ mod tests {
             .expect("no error");
         assert!(renamed.is_none());
         assert!(with_renamed(&[], "Grand Theft Auto VI", r"C:\Vi.exe").expect("no error").is_none());
+    }
+
+    #[test]
+    fn the_account_used_last_is_picked_without_a_shortcut_file() {
+        let root = std::env::temp_dir().join(format!("vi-steam-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("0")).expect("anonymous folder");
+        std::fs::create_dir_all(root.join("111").join("config")).expect("old account");
+        std::fs::create_dir_all(root.join("222").join("config")).expect("new account");
+        std::fs::write(root.join("111").join("config").join("localconfig.vdf"), b"x")
+            .expect("old file");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(root.join("222").join("config").join("localconfig.vdf"), b"x")
+            .expect("new file");
+
+        let file = newest_shortcuts(&root).expect("an account");
+        assert_eq!(file, root.join("222").join("config").join("shortcuts.vdf"));
+        assert!(!file.exists());
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

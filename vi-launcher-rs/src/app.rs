@@ -3274,7 +3274,12 @@ impl App {
 
         match steam::add(&name, &exe) {
             Ok(file) => {
-                self.steam_status = Some((true, format!("Added \"{name}\". Restart Steam to see it.")));
+                let note = if steam::is_running() {
+                    format!("Added \"{name}\". Steam is on: close Steam, then start it again to see the shortcut.")
+                } else {
+                    format!("Added \"{name}\". Start Steam to see the shortcut.")
+                };
+                self.steam_status = Some((true, note));
                 self.log_line(format!(
                     "[ok] Steam shortcut \"{name}\" saved to {}.",
                     file.display()
