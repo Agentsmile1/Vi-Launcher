@@ -128,7 +128,7 @@ fn is_ours(value: &Vdf, name: &str, exe: &str) -> bool {
     same_name || same_exe
 }
 
-fn fields(name: &str, exe: &str, start_dir: &str) -> Vec<(String, Vdf)> {
+fn fields(name: &str, exe: &str, start_dir: &str, launch_options: &str) -> Vec<(String, Vdf)> {
     let quoted_exe = format!("\"{exe}\"");
     let quoted_dir = format!("\"{start_dir}\"");
     let entry = |key: &str, value: Vdf| (key.to_string(), value);
@@ -140,7 +140,7 @@ fn fields(name: &str, exe: &str, start_dir: &str) -> Vec<(String, Vdf)> {
         entry("StartDir", Vdf::Text(quoted_dir)),
         entry("icon", Vdf::Text(String::new())),
         entry("ShortcutPath", Vdf::Text(String::new())),
-        entry("LaunchOptions", Vdf::Text(String::new())),
+        entry("LaunchOptions", Vdf::Text(launch_options.to_string())),
         entry("IsHidden", Vdf::Int(0)),
         entry("AllowDesktopConfig", Vdf::Int(1)),
         entry("AllowOverlay", Vdf::Int(1)),
@@ -154,7 +154,13 @@ fn fields(name: &str, exe: &str, start_dir: &str) -> Vec<(String, Vdf)> {
 
 /// Adds the shortcut to a `shortcuts.vdf` document and gives back the new file contents.
 /// An older entry with the same name or the same exe is replaced, not copied.
-fn with_shortcut(document: &[u8], name: &str, exe: &str, start_dir: &str) -> Result<Vec<u8>, String> {
+fn with_shortcut(
+    document: &[u8],
+    name: &str,
+    exe: &str,
+    start_dir: &str,
+    launch_options: &str,
+) -> Result<Vec<u8>, String> {
     let mut root = if document.is_empty() {
         Vec::new()
     } else {
@@ -180,7 +186,10 @@ fn with_shortcut(document: &[u8], name: &str, exe: &str, start_dir: &str) -> Res
         .map(|highest| highest + 1)
         .unwrap_or(entries.len());
 
-    entries.push((slot.to_string(), Vdf::Object(fields(name, exe, start_dir))));
+    entries.push((
+        slot.to_string(),
+        Vdf::Object(fields(name, exe, start_dir, launch_options)),
+    ));
 
     let list = Vdf::Object(entries);
     match root.iter_mut().find(|(key, _)| key == "shortcuts") {
@@ -364,6 +373,9 @@ pub fn rename(name: &str, exe: &Path) -> Result<Option<PathBuf>, String> {
     Ok(Some(file))
 }
 
+/// What Steam passes to Vi Launcher: start the picked game at once, so Steam shows it as played.
+pub const PLAY_OPTION: &str = "--play";
+
 /// Adds Vi Launcher to Steam under this name. Gives back the file that was changed.
 pub fn add(name: &str, exe: &Path) -> Result<PathBuf, String> {
     let file = shortcuts_file().ok_or_else(|| {
@@ -383,7 +395,7 @@ pub fn add(name: &str, exe: &Path) -> Result<PathBuf, String> {
         .unwrap_or_default();
 
     let existing = std::fs::read(&file).unwrap_or_default();
-    let bytes = with_shortcut(&existing, name, &exe_text, &start_dir)?;
+    let bytes = with_shortcut(&existing, name, &exe_text, &start_dir, PLAY_OPTION)?;
     std::fs::write(&file, bytes)
         .map_err(|err| format!("Could not write {}: {err}", file.display()))?;
     Ok(file)
@@ -423,7 +435,7 @@ mod tests {
 
     #[test]
     fn the_first_shortcut_is_written_for_an_empty_file() {
-        let document = with_shortcut(&[], "Grand Theft Auto 6", r"C:\Games\Vi\ViLauncher.exe", r"C:\Games\Vi")
+        let document = with_shortcut(&[], "Grand Theft Auto 6", r"C:\Games\Vi\ViLauncher.exe", r"C:\Games\Vi", PLAY_OPTION)
             .expect("a new document");
         assert_eq!(names(&document), vec!["Grand Theft Auto 6"]);
         assert_eq!(document.last(), Some(&0x08));
@@ -441,26 +453,45 @@ mod tests {
     }
 
     #[test]
+    fn the_shortcut_starts_the_game_at_once() {
+        let document = with_shortcut(&[], "Grand Theft Auto VI", r"C:\Vi\ViLauncher.exe", r"C:\Vi", PLAY_OPTION)
+            .expect("a new document");
+        let mut at = 0;
+        let root = parse_object(&document, &mut at, 0).expect("a readable document");
+        let (_, Vdf::Object(items)) = root[0].clone() else {
+            panic!("shortcuts is an object");
+        };
+        let (_, Vdf::Object(fields)) = &items[0] else {
+            panic!("the shortcut is an object");
+        };
+        let options = fields
+            .iter()
+            .find(|(key, _)| key == "LaunchOptions")
+            .map(|(_, value)| value);
+        assert_eq!(options, Some(&Vdf::Text("--play".to_string())));
+    }
+
+    #[test]
     fn an_existing_shortcut_is_kept_and_the_new_one_added() {
-        let first = with_shortcut(&[], "SandBar", r"C:\Games\SandBar.exe", r"C:\Games").expect("a document");
-        let second = with_shortcut(&first, "Grand Theft Auto 6", r"C:\Games\Vi\ViLauncher.exe", r"C:\Games\Vi")
+        let first = with_shortcut(&[], "SandBar", r"C:\Games\SandBar.exe", r"C:\Games", "").expect("a document");
+        let second = with_shortcut(&first, "Grand Theft Auto 6", r"C:\Games\Vi\ViLauncher.exe", r"C:\Games\Vi", PLAY_OPTION)
             .expect("a document");
         assert_eq!(names(&second), vec!["SandBar", "Grand Theft Auto 6"]);
     }
 
     #[test]
     fn adding_again_with_a_new_name_replaces_the_old_entry() {
-        let first = with_shortcut(&[], "Americas Launcher", r"C:\Games\Vi\ViLauncher.exe", r"C:\Games\Vi")
+        let first = with_shortcut(&[], "Americas Launcher", r"C:\Games\Vi\ViLauncher.exe", r"C:\Games\Vi", PLAY_OPTION)
             .expect("a document");
-        let second = with_shortcut(&first, "Grand Theft Auto 6", r"C:\Games\Vi\ViLauncher.exe", r"C:\Games\Vi")
+        let second = with_shortcut(&first, "Grand Theft Auto 6", r"C:\Games\Vi\ViLauncher.exe", r"C:\Games\Vi", PLAY_OPTION)
             .expect("a document");
         assert_eq!(names(&second), vec!["Grand Theft Auto 6"]);
     }
 
     #[test]
     fn a_rename_changes_only_the_launcher_entry() {
-        let first = with_shortcut(&[], "SandBar", r"C:\Games\SandBar.exe", r"C:\Games").expect("a document");
-        let second = with_shortcut(&first, "Americas Launcher", r"C:\Games\Vi\ViLauncher.exe", r"C:\Games\Vi")
+        let first = with_shortcut(&[], "SandBar", r"C:\Games\SandBar.exe", r"C:\Games", "").expect("a document");
+        let second = with_shortcut(&first, "Americas Launcher", r"C:\Games\Vi\ViLauncher.exe", r"C:\Games\Vi", PLAY_OPTION)
             .expect("a document");
 
         let renamed = with_renamed(&second, "Grand Theft Auto VI", r"C:\Games\Vi\ViLauncher.exe")
@@ -471,7 +502,7 @@ mod tests {
 
     #[test]
     fn a_rename_without_a_shortcut_changes_nothing() {
-        let document = with_shortcut(&[], "SandBar", r"C:\Games\SandBar.exe", r"C:\Games").expect("a document");
+        let document = with_shortcut(&[], "SandBar", r"C:\Games\SandBar.exe", r"C:\Games", "").expect("a document");
         let renamed = with_renamed(&document, "Grand Theft Auto VI", r"C:\Games\Vi\ViLauncher.exe")
             .expect("no error");
         assert!(renamed.is_none());
@@ -500,6 +531,6 @@ mod tests {
 
     #[test]
     fn a_damaged_file_is_refused() {
-        assert!(with_shortcut(&[0x01, b'x'], "Game", r"C:\Vi\ViLauncher.exe", r"C:\Vi").is_err());
+        assert!(with_shortcut(&[0x01, b'x'], "Game", r"C:\Vi\ViLauncher.exe", r"C:\Vi", PLAY_OPTION).is_err());
     }
 }

@@ -780,12 +780,14 @@ pub struct App {
     game_files_busy: bool,
     /// The result of the last Steam shortcut, and whether it worked.
     steam_status: Option<(bool, String)>,
+    /// Steam started this window with `--play`: start the picked game at once.
+    auto_play: bool,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, auto_play: bool) -> Self {
         let ctx = cc.egui_ctx.clone();
         if let Some(gl) = cc.gl.as_ref() {
             // One line in the log makes "why is this PC slow / heavy" answerable from a bug report.
@@ -851,6 +853,7 @@ impl App {
             game_check: None,
             game_files_busy: false,
             steam_status: None,
+            auto_play,
             tx,
             rx,
         };
@@ -3491,7 +3494,7 @@ impl App {
                     ui.add_space(4.0);
                     wrapped(
                         ui,
-                        "Steam starts Vi Launcher with your picked runner and game. Close Steam before you add, then open it again to see the shortcut.",
+                        "Steam starts Vi Launcher and the game at once. Start the game from Steam, not from this window, or Steam will not show it on your profile. Close Steam before you add, then open it again.",
                         11.0,
                         MUTED,
                     );
@@ -3828,6 +3831,11 @@ impl eframe::App for App {
 
         while let Ok(msg) = self.rx.try_recv() {
             self.handle(ctx, msg);
+        }
+
+        if self.auto_play {
+            self.auto_play = false;
+            self.play(ctx, None);
         }
 
         self.tick(ctx);

@@ -3,6 +3,16 @@
 All notable changes to Vi Launcher, newest first. Versions match the release file names
 (`ViLauncher-<version>-setup.exe` on Windows, `ViLauncher-<version>-linux-x86_64.zip` on Linux).
 
+## 2.3.6 — 2026-12-13
+
+### Added
+
+- **The Steam shortcut starts the game at once.** The shortcut now passes `--play`, so Steam opens
+  Vi Launcher and the picked game together. Steam counts the game it started, so your profile shows
+  the shortcut name while you play. Start the game from Steam, not from the launcher window.
+- **A Steam-started window always opens.** Steam counts the process it started, so that window is
+  never merged into one that is already open.
+
 ## 2.3.5 — 2026-12-13
 
 ### Fixed

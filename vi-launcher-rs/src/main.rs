@@ -184,7 +184,11 @@ fn main() -> eframe::Result<()> {
     }));
     enable_dpi_awareness();
 
-    if !claim_single_instance() {
+    // Steam starts the shortcut with --play. That process must stay alive, because Steam counts
+    // the game by the process it started, so it always gets its own window.
+    let auto_play = std::env::args().any(|arg| arg == steam::PLAY_OPTION);
+
+    if !auto_play && !claim_single_instance() {
         // The launcher is already open; the running window has been brought forward.
         config::log("[..] Vi Launcher is already running; raised the open window.");
         return Ok(());
@@ -225,6 +229,6 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "Vi Launcher",
         options,
-        Box::new(|cc| Ok(Box::new(app::App::new(cc)))),
+        Box::new(move |cc| Ok(Box::new(app::App::new(cc, auto_play)))),
     )
 }
