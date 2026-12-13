@@ -6,9 +6,11 @@
 
 mod app;
 mod config;
+mod gamefiles;
 mod model;
 mod net;
 mod runners;
+mod steam;
 mod sys;
 mod update;
 

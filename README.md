@@ -89,7 +89,10 @@ until you ask: press **Install** (or **Check for updates** to see whether a newe
 refreshed every 5 minutes with new-build badges. Read-only: it never downloads or launches a build. The
 **Linux builds only** filter keeps just the builds somebody has run on Linux (with their Linux report count
 and frame rate); it is on by default on Linux. On Linux a port starts through Wine.
-* **Settings** — game folder/executable, Discord, data folder, runner list reload, and the launcher's own
+* **Settings** — game folder/executable, **Game files** (save a list of the game folder, then check it
+later to see which file is missing or has a different size), **Steam** (add the picked runner to Steam as a
+non-Steam shortcut, named after the runner or after a game name you type), Discord, data folder, runner list
+reload, and the launcher's own
 update: auto-check GitHub at startup, then **Update Now** downloads the official
 `setup.exe`, verifies its SHA-256 and version, and lets it upgrade the install in place while keeping
 settings and runner builds.

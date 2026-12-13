@@ -109,6 +109,10 @@ pub struct AppConfig {
     pub watch_minutes: i32,
     pub seen_ports: Vec<String>,
     pub use_recommended: bool,
+    /// Show the game name below in Steam instead of the runner name.
+    pub steam_name_show: bool,
+    /// The name Steam shows for the Vi Launcher shortcut.
+    pub steam_game_name: String,
     pub console_mode: HashMap<String, String>,
     pub runner_gpu: HashMap<String, String>,
     pub installed_versions: HashMap<String, String>,
@@ -131,6 +135,8 @@ impl Default for AppConfig {
             watch_minutes: 5,
             seen_ports: Vec::new(),
             use_recommended: true,
+            steam_name_show: true,
+            steam_game_name: "Grand Theft Auto VI".to_string(),
             console_mode: HashMap::new(),
             runner_gpu: HashMap::new(),
             installed_versions: HashMap::new(),

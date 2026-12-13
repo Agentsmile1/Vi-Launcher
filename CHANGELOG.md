@@ -3,6 +3,18 @@
 All notable changes to Vi Launcher, newest first. Versions match the release file names
 (`ViLauncher-<version>-setup.exe` on Windows, `ViLauncher-<version>-linux-x86_64.zip` on Linux).
 
+## 2.3.4 — 2026-12-13
+
+### Added
+
+- **Game files check.** Settings → Game files saves a list of the files in your game folder, with each
+  file's name and byte size. A later check names the files that are missing or have a different size.
+  Nothing is downloaded.
+- **Steam card.** Settings → Steam adds the picked runner to Steam as a non-Steam shortcut, so Steam
+  starts Vi Launcher with your runner and game. Steam shows the game name you type (Grand Theft Auto VI
+  by default) or the runner name. The name also updates when the game starts and Steam is on. Close Steam
+  before you add, then start it again to see the shortcut.
+
 ## 2.3.3 — 2026-12-11
 
 ### Changed

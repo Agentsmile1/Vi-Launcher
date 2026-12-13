@@ -15,9 +15,11 @@ use egui::{
 };
 
 use crate::config::{self, AppConfig};
+use crate::gamefiles;
 use crate::model::{self, RunnerProfile};
 use crate::net::{self, PortBuild, PortsSnapshot};
 use crate::runners::{self, GameHandle};
+use crate::steam;
 use crate::update::{self, LauncherRelease, UpdateProgress, Version};
 
 // ------------------------------------------------------------------ palette
@@ -659,6 +661,8 @@ enum Msg {
     Log(String),
     Ports(Result<PortsSnapshot, String>),
     Avatar(String, Vec<u8>),
+    GameListSaved(Result<usize, String>),
+    GameFilesChecked(Result<gamefiles::Check, String>),
     Install {
         id: String,
         name: String,
@@ -771,6 +775,11 @@ pub struct App {
     just_updated: bool,
     update_manual: bool,
     confirm: Option<Confirm>,
+    game_list_count: Option<usize>,
+    game_check: Option<gamefiles::Check>,
+    game_files_busy: bool,
+    /// The result of the last Steam shortcut, and whether it worked.
+    steam_status: Option<(bool, String)>,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
 }
@@ -838,11 +847,16 @@ impl App {
             just_updated: false,
             update_manual: false,
             confirm: None,
+            game_list_count: None,
+            game_check: None,
+            game_files_busy: false,
+            steam_status: None,
             tx,
             rx,
         };
 
         app.load_runners();
+        app.game_list_count = gamefiles::load().map(|files| files.len());
         app.log_line(format!("Vi Launcher {}", config::VERSION));
         app.update_note = format!("You are running Vi Launcher {}.", config::VERSION);
         app.report_finished_update();
@@ -1294,6 +1308,7 @@ impl App {
             Ok(handle) => {
                 self.log_line(format!("[ok] {} started.", runner.name));
                 self.game = Some(handle);
+                self.sync_steam_name();
             }
             Err(err) => self.log_line(format!("[!!] {err}")),
         }
@@ -1413,6 +1428,44 @@ impl App {
                     self.avatars.insert(key, texture);
                 } else {
                     self.avatar_failed.insert(key);
+                }
+            }
+
+            Msg::GameListSaved(result) => {
+                self.game_files_busy = false;
+                match result {
+                    Ok(count) => {
+                        self.game_list_count = Some(count);
+                        self.game_check = None;
+                        self.log_line(format!("[ok] Saved a list of {count} game files."));
+                    }
+                    Err(err) => self.log_line(format!("[!!] {err}")),
+                }
+            }
+
+            Msg::GameFilesChecked(result) => {
+                self.game_files_busy = false;
+                match result {
+                    Ok(check) => {
+                        if check.missing.is_empty() && check.changed.is_empty() {
+                            self.log_line("[ok] Game files: every saved file is there.".to_string());
+                        } else {
+                            self.log_line(format!(
+                                "[..] Game files: {} missing, {} changed, {} new.",
+                                check.missing.len(),
+                                check.changed.len(),
+                                check.extra
+                            ));
+                            for path in &check.missing {
+                                self.log_line(format!("[!!] Missing: {path}"));
+                            }
+                            for path in &check.changed {
+                                self.log_line(format!("[..] Different size: {path}"));
+                            }
+                        }
+                        self.game_check = Some(check);
+                    }
+                    Err(err) => self.log_line(format!("[!!] {err}")),
                 }
             }
 
@@ -3150,6 +3203,108 @@ impl App {
         }
     }
 
+    /// Reads the game folder and saves the list of files it holds.
+    fn save_game_list(&mut self, ctx: &egui::Context) {
+        let folder = self.config.game_folder.trim().to_string();
+        if folder.is_empty() || !Path::new(&folder).is_dir() {
+            self.log_line("[!!] Set the game folder first.".to_string());
+            return;
+        }
+
+        self.game_files_busy = true;
+        let tx = self.tx.clone();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let files = gamefiles::scan(Path::new(&folder));
+            let result = if files.is_empty() {
+                Err(format!("No files found in {folder}."))
+            } else {
+                gamefiles::save(&files).map(|()| files.len())
+            };
+            let _ = tx.send(Msg::GameListSaved(result));
+            ctx.request_repaint();
+        });
+    }
+
+    /// Compares the game folder with the saved list and names what is missing.
+    fn check_game_files(&mut self, ctx: &egui::Context) {
+        let folder = self.config.game_folder.trim().to_string();
+        if folder.is_empty() || !Path::new(&folder).is_dir() {
+            self.log_line("[!!] Set the game folder first.".to_string());
+            return;
+        }
+
+        self.game_files_busy = true;
+        let tx = self.tx.clone();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let result = match gamefiles::load() {
+                None => Err("No saved file list yet. Press Save file list first.".to_string()),
+                Some(saved) => Ok(gamefiles::compare(&saved, Path::new(&folder))),
+            };
+            let _ = tx.send(Msg::GameFilesChecked(result));
+            ctx.request_repaint();
+        });
+    }
+
+    /// The name Steam shows for the shortcut: the typed game name when it is on, else the runner.
+    fn steam_shortcut_name(&self) -> String {
+        let typed = self.config.steam_game_name.trim();
+        if self.config.steam_name_show && !typed.is_empty() {
+            return typed.to_string();
+        }
+        match self.selected_runner() {
+            Some(runner) if !runner.name.trim().is_empty() => runner.name,
+            _ => "Vi Launcher".to_string(),
+        }
+    }
+
+    /// Adds Vi Launcher to Steam as a non-Steam shortcut, so Steam starts the picked runner.
+    fn add_to_steam(&mut self) {
+        let name = self.steam_shortcut_name();
+        let exe = match std::env::current_exe() {
+            Ok(path) => path,
+            Err(err) => {
+                let note = format!("Could not find the Vi Launcher file: {err}");
+                self.steam_status = Some((false, note.clone()));
+                self.log_line(format!("[!!] {note}"));
+                return;
+            }
+        };
+
+        match steam::add(&name, &exe) {
+            Ok(file) => {
+                self.steam_status = Some((true, format!("Added \"{name}\". Restart Steam to see it.")));
+                self.log_line(format!(
+                    "[ok] Steam shortcut \"{name}\" saved to {}.",
+                    file.display()
+                ));
+            }
+            Err(err) => {
+                self.steam_status = Some((false, err.clone()));
+                self.log_line(format!("[!!] Steam shortcut: {err}"));
+            }
+        }
+    }
+
+    /// Sets the Steam shortcut name when the game starts and Steam is on.
+    fn sync_steam_name(&mut self) {
+        if !steam::is_running() {
+            return;
+        }
+
+        let name = self.steam_shortcut_name();
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+
+        match steam::rename(&name, &exe) {
+            Ok(Some(_)) => self.log_line(format!("[ok] Steam name is now \"{name}\".")),
+            Ok(None) => {}
+            Err(err) => self.log_line(format!("[!!] Steam shortcut: {err}")),
+        }
+    }
+
     fn settings_page(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical()
             .id_salt("settings-scroll")
@@ -3193,6 +3348,152 @@ impl App {
                             self.choose_exe();
                         }
                     });
+                });
+
+                ui.add_space(12.0);
+                card_frame().show(ui, |ui| {
+                    section(ui, "Game files");
+                    ui.add_space(4.0);
+                    wrapped(
+                        ui,
+                        "Save a list of the files in your game folder. A later check names the files that are missing or have a different size. Nothing is downloaded.",
+                        11.0,
+                        MUTED,
+                    );
+                    ui.add_space(6.0);
+                    let folder = self.config.game_folder.trim().to_string();
+                    let has_folder = !folder.is_empty() && Path::new(&folder).is_dir();
+                    let saved = self
+                        .game_list_count
+                        .map(|count| format!("Saved list: {count} files."))
+                        .unwrap_or_else(|| "No saved list yet.".to_string());
+                    ui.label(RichText::new(saved).size(11.0).color(MUTED));
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        if button(
+                            ui,
+                            "Save file list",
+                            Btn::Ghost,
+                            has_folder && !self.game_files_busy,
+                            0.0,
+                        ) {
+                            self.save_game_list(ctx);
+                        }
+                        if button(
+                            ui,
+                            "Check game files",
+                            Btn::Ghost,
+                            has_folder && !self.game_files_busy && self.game_list_count.is_some(),
+                            0.0,
+                        ) {
+                            self.check_game_files(ctx);
+                        }
+                        if button(ui, "Open game folder", Btn::Ghost, has_folder, 0.0) {
+                            Self::open_target(&folder);
+                        }
+                    });
+
+                    if let Some(check) = &self.game_check {
+                        ui.add_space(6.0);
+                        if check.missing.is_empty() && check.changed.is_empty() {
+                            wrapped(ui, "Every saved file is there.", 11.5, GOOD);
+                        } else {
+                            if !check.missing.is_empty() {
+                                let mut text = format!("Missing ({}):", check.missing.len());
+                                for path in check.missing.iter().take(12) {
+                                    text.push_str(&format!("\n  {path}"));
+                                }
+                                if check.missing.len() > 12 {
+                                    text.push_str(&format!(
+                                        "\n  and {} more, see the console.",
+                                        check.missing.len() - 12
+                                    ));
+                                }
+                                wrapped(ui, &text, 11.5, BAD);
+                            }
+                            if !check.changed.is_empty() {
+                                let mut text = format!("Different size ({}):", check.changed.len());
+                                for path in check.changed.iter().take(12) {
+                                    text.push_str(&format!("\n  {path}"));
+                                }
+                                if check.changed.len() > 12 {
+                                    text.push_str(&format!(
+                                        "\n  and {} more, see the console.",
+                                        check.changed.len() - 12
+                                    ));
+                                }
+                                wrapped(ui, &text, 11.5, ACCENT2);
+                            }
+                        }
+                    }
+                });
+
+                ui.add_space(12.0);
+                card_frame().show(ui, |ui| {
+                    section(ui, "Steam");
+                    ui.add_space(6.0);
+                    let total = ui.available_width();
+                    let mut name = self.config.steam_game_name.clone();
+                    let mut show = self.config.steam_name_show;
+                    let mut changed = false;
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.set_max_width((total - 300.0).max(180.0));
+                            ui.label(
+                                RichText::new(format!(
+                                    "Show game name in Steam: {}",
+                                    if show { "ON" } else { "OFF" }
+                                ))
+                                .size(12.5)
+                                .color(TEXT)
+                                .strong(),
+                            );
+                            ui.add_space(2.0);
+                            wrapped(
+                                ui,
+                                "Steam shows this name for the Vi Launcher shortcut. It also updates when you start the game with Steam on. Click Add your runner to Steam again after you change it.",
+                                11.0,
+                                MUTED,
+                            );
+                        });
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.add(
+                                egui::TextEdit::singleline(&mut name)
+                                    .hint_text("Grand Theft Auto VI")
+                                    .desired_width(210.0),
+                            );
+                            if switch(ui, &mut show) {
+                                changed = true;
+                            }
+                        });
+                    });
+                    if name != self.config.steam_game_name {
+                        self.config.steam_game_name = name;
+                        changed = true;
+                    }
+                    if show != self.config.steam_name_show {
+                        self.config.steam_name_show = show;
+                        changed = true;
+                    }
+                    if changed {
+                        self.config.save();
+                    }
+
+                    ui.add_space(10.0);
+                    if button(ui, "Add your runner to Steam", Btn::Ghost, true, 0.0) {
+                        self.add_to_steam();
+                    }
+                    ui.add_space(4.0);
+                    wrapped(
+                        ui,
+                        "Steam starts Vi Launcher with your picked runner and game. Close Steam before you add, then open it again to see the shortcut.",
+                        11.0,
+                        MUTED,
+                    );
+                    if let Some((ok, note)) = &self.steam_status {
+                        ui.add_space(4.0);
+                        wrapped(ui, note, 11.5, if *ok { GOOD } else { BAD });
+                    }
                 });
 
                 ui.add_space(12.0);
@@ -3475,6 +3776,31 @@ fn segment(ui: &mut egui::Ui, label: &str, on: bool, enabled: bool) -> bool {
     ui.painter().galley(rect.center() - galley.size() * 0.5, galley, fg);
 
     enabled && response.clicked()
+}
+
+/// A small on/off switch. Gives back true on the frame it is clicked.
+fn switch(ui: &mut egui::Ui, on: &mut bool) -> bool {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(38.0, 20.0), Sense::click());
+    let clicked = response.clicked();
+    if clicked {
+        *on = !*on;
+    }
+
+    let fill = if *on {
+        ACCENT
+    } else {
+        Color32::from_rgb(0x35, 0x2A, 0x4E)
+    };
+    ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
+    let knob = if *on {
+        rect.right() - 10.0
+    } else {
+        rect.left() + 10.0
+    };
+    ui.painter()
+        .circle_filled(Pos2::new(knob, rect.center().y), 7.5, Color32::WHITE);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    clicked
 }
 
 fn columns(rect: Rect) -> [f32; 6] {
